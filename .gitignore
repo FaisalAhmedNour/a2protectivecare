@@ -11,3 +11,4 @@ qa/screenshots/
 *.tar.gz
 .zip*
 *.zip
+.cpanel-build/
