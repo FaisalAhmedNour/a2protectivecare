@@ -1,0 +1,3 @@
+module.exports=[23953,a=>{"use strict";var b=a.i(87924);a.s(["default",0,function({reset:a}){return(0,b.jsxs)("section",{className:"container not-found",children:[(0,b.jsx)("span",{className:"eyebrow",children:"SOMETHING WENT WRONG"}),(0,b.jsx)("h1",{children:"Let’s try that again."}),(0,b.jsx)("p",{children:"We couldn’t load this page. Your saved order remains in this browser."}),(0,b.jsx)("button",{className:"button button-primary",onClick:a,children:"Try again"})]})}])}];
+
+//# sourceMappingURL=src_app_error_tsx_0ac07bj._.js.map

@@ -1,0 +1,21 @@
+1:"$Sreact.fragment"
+2:I[22016,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],""]
+3:I[97367,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"OutletBoundary"]
+4:"$Sreact.suspense"
+8:I[97367,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"ViewportBoundary"]
+9:I[97367,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"MetadataBoundary"]
+a:I[27201,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"IconMark"]
+c:I[39756,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"default"]
+d:I[37457,["/_next/static/chunks/09t9u1if-9a_g.js","/_next/static/chunks/0s_e5pms8d1zp.js"],"default"]
+7:X
+f:X
+f:C
+0:{"buildId":"mgN5Fh7YIHPTP1PzhCgAm","data":[{"rsc":["$","$1","c",{"children":[["$","section",null,{"className":"container not-found","children":[["$","span",null,{"className":"eyebrow","children":"404 · A SMALL DETOUR"}],["$","h1",null,{"children":["This page isn’t",["$","br",null,{}],"in the collection."]}],["$","p",null,{"children":"The link may have changed. Let’s help you find your way back."}],["$","div",null,{"className":"button-row","children":[["$","$L2",null,{"href":"/products/","className":"button button-primary","children":"Explore products"}],["$","$L2",null,{"href":"/","className":"button button-outline","children":"Back to home"}]]}]]}],null,["$","$L3",null,{"children":["$","$4",null,{"name":"Next.MetadataOutlet","children":"$@5"}]}]]}],"isPartial":"$@6","staleTime":"$7","varyParams":null},{"rsc":["$","$1","h",{"children":[["$","meta",null,{"name":"robots","content":"noindex"}],["$","$L8",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","div",null,{"hidden":true,"children":["$","$L9",null,{"children":["$","$4",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"A2 Protective Agro Care"}],["$","meta","1",{"name":"description","content":"Explore the A2 Protective Agro Care medicine catalog and prepare an availability inquiry on WhatsApp."}],["$","meta","2",{"name":"robots","content":"noindex, nofollow"}],["$","link","3",{"rel":"icon","href":"/icon.svg"}],["$","$La","4",{}]]}]}]}],null]}],"isPartial":"$@b","staleTime":"$7","varyParams":null},{"rsc":["$","$1","c",{"children":[null,["$","$Lc",null,{"parallelRouterKey":"children","template":["$","$Ld",null,{}]}]]}],"isPartial":"$@e","staleTime":"$7","varyParams":"$f"}],"isUpgradeableISRFallback":false,"a":"$@10","rootVaryParams":null,"needsRuntimeRequest":"$@11"}
+5:null
+11:true
+7:300
+7:C
+10:0
+b:"$undefined"
+e:"$undefined"
+6:"$undefined"

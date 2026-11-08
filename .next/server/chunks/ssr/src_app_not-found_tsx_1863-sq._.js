@@ -1,0 +1,3 @@
+module.exports=[3363,a=>{"use strict";var b=a.i(7997),c=a.i(95936);a.s(["default",0,function(){return(0,b.jsxs)("section",{className:"container not-found",children:[(0,b.jsx)("span",{className:"eyebrow",children:"404 · A SMALL DETOUR"}),(0,b.jsxs)("h1",{children:["This page isn’t",(0,b.jsx)("br",{}),"in the collection."]}),(0,b.jsx)("p",{children:"The link may have changed. Let’s help you find your way back."}),(0,b.jsxs)("div",{className:"button-row",children:[(0,b.jsx)(c.default,{href:"/products/",className:"button button-primary",children:"Explore products"}),(0,b.jsx)(c.default,{href:"/",className:"button button-outline",children:"Back to home"})]})]})}])},17537,function(a){a.n(a.i(3363))}];
+
+//# sourceMappingURL=src_app_not-found_tsx_1863-sq._.js.map
