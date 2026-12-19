@@ -1,27 +1,23 @@
 import { TeamGrid } from '@/components/sections';
 import { PageHeading } from '@/components/page-heading';
 import { ContactCTA } from '@/components/layout/footer';
-import { getPublicTeam } from '@/server/repository';
-import { pageMetadata } from '@/lib/seo';
+import { getPublicTeam, getSiteContent } from '@/server/repository';
+import { sitePageMetadata } from '@/server/seo';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-
-export const metadata = pageMetadata(
-  'Our team',
-  'Meet the people behind A2 Protective Agro Care. Verified team profiles and leadership.',
-  '/team/',
-);
+export const generateMetadata = () =>
+  sitePageMetadata('Our team', 'Meet the people behind A2 Protective Agro Care.', '/team/');
 
 export default async function Team() {
-  const teamMembers = await getPublicTeam();
+  const [teamMembers, { pages }] = await Promise.all([getPublicTeam(), getSiteContent()]);
 
   return (
     <>
       <PageHeading
-        title="The people behind the care."
-        eyebrow="Our team"
-        description="A space for the faces, experience, and stories of the people behind A2 Protective Agro Care."
+        title={pages.teamTitle}
+        eyebrow={pages.teamEyebrow}
+        breadcrumb="Our team"
+        description={pages.teamDescription}
       />
       <section className="container page-content">
         <TeamGrid members={teamMembers} headingLevel={2} />

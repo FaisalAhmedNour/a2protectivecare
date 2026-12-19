@@ -1,14 +1,19 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { site } from '@/data/site';
-import { ArrowUpRight, LoaderCircle } from 'lucide-react';
+import { ArrowUpRight, LoaderCircle, MessageCircle } from 'lucide-react';
 import { submitContact, type ContactInput } from '@/lib/contact';
+import { buildContactMessage, generateWhatsAppContactUrl } from '@/lib/whatsapp';
+import { useSiteConfig } from './site-config';
 export function ContactForm() {
+  const { whatsappNumber } = useSiteConfig();
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState<{
     kind: 'error' | 'success' | 'notice';
     text: string;
   } | null>(null);
+  // Kept after a save so the visitor can still reach WhatsApp if the browser blocked the new tab.
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;
@@ -24,10 +29,26 @@ export function ContactForm() {
     };
     setLoading(true);
     setFeedback(null);
+    setWhatsappUrl(null);
     try {
+      // Save to the database first; WhatsApp only opens once the message is stored.
       const result = await submitContact(input);
-      setFeedback({ kind: result.status === 'sent' ? 'success' : 'notice', text: result.message });
-      if (result.status === 'sent') form.reset();
+      if (result.status !== 'sent') {
+        setFeedback({ kind: 'notice', text: result.message });
+        return;
+      }
+      form.reset();
+      const url = generateWhatsAppContactUrl(buildContactMessage(input), whatsappNumber);
+      if (!url) {
+        setFeedback({ kind: 'success', text: result.message });
+        return;
+      }
+      setWhatsappUrl(url);
+      setFeedback({
+        kind: 'success',
+        text: 'Your message was saved. WhatsApp is opening with it ready to send. Tap Send there for a faster reply. If WhatsApp did not open, use the button below.',
+      });
+      window.open(url, '_blank', 'noopener,noreferrer');
     } catch (error) {
       setFeedback({
         kind: 'error',
@@ -62,7 +83,7 @@ export function ContactForm() {
             autoComplete="tel"
             required
             minLength={7}
-            maxLength={25}
+            maxLength={20}
             placeholder="Your phone number"
           />
         </div>
@@ -123,6 +144,12 @@ export function ContactForm() {
         >
           {feedback.text}
         </div>
+      )}
+      {whatsappUrl && feedback?.kind === 'success' && (
+        <a className="button button-outline" href={whatsappUrl} target="_blank" rel="noopener noreferrer">
+          <MessageCircle size={18} />
+          Send on WhatsApp
+        </a>
       )}
       {!site.contactEndpoint && (
         <p className="small muted">

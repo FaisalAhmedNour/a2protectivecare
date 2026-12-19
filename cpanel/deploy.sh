@@ -19,7 +19,9 @@ EXCLUDES=(
   --exclude=/.git --exclude=/.cpanel.yml --exclude=/cpanel-deploy.sh
   --exclude=/.env --exclude=/.htaccess --exclude=/tmp/ --exclude=/.next/cache/
   --exclude=/deploy.log --exclude=/stderr.log --exclude=/nodevenv/
-  --exclude=/uploads/ --exclude=/public/uploads/
+  --exclude=/uploads/ --exclude=/public/uploads/ --exclude=/next-app/.next/cache/
+  # CloudLinux's symlink into the Node.js virtual environment (Setup Node.js App).
+  --exclude=/node_modules
 )
 
 if command -v rsync >/dev/null 2>&1; then
@@ -31,8 +33,8 @@ else
   rm -rf "$STAGE" && mkdir -p "$STAGE"
   (cd "$SRC" && tar --anchored --exclude=./.git --exclude=./.cpanel.yml --exclude=./cpanel-deploy.sh -cf - .) \
     | (cd "$STAGE" && tar -xf -)
-  # Build folders to swap: .next/server .next/static node_modules public
-  for d in .next/server .next/static node_modules public; do
+  # Build folder to swap: next-app (the whole Next.js server with its node_modules)
+  for d in next-app; do
     if [ -e "$STAGE/$d" ]; then
       mkdir -p "$(dirname "$APP_DIR/$d")"
       rm -rf "$APP_DIR/$d.old"
@@ -44,6 +46,16 @@ else
   # Remaining top-level files (app.js, server entry, package.json, manifests…)
   (cd "$STAGE" && tar -cf - .) | (cd "$APP_DIR" && tar -xf -)
   rm -rf "$STAGE"
+fi
+
+# Leftovers of the old layout (.next and node_modules at the app root; the old root server.js
+# was replaced by the bundle's small server.js above). A real node_modules folder there makes
+# CloudLinux refuse to manage the app, so it goes too.
+if [ -f "$APP_DIR/next-app/server.js" ]; then
+  rm -rf "$APP_DIR/.next"
+  if [ -d "$APP_DIR/node_modules" ] && [ ! -L "$APP_DIR/node_modules" ]; then
+    rm -rf "$APP_DIR/node_modules"
+  fi
 fi
 
 # Restart: app.js watches this file and exits; the host starts the new build.

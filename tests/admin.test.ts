@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { formatPrice } from '../src/lib/utils';
+import { databaseUrlProblem } from '../src/server/db';
 import { normalizePhone, validateCategory, validateContactInfo, validateCustomer, validateGallery, validateProduct, validateTeamMember } from '../src/server/validation';
 test('BDT formatting keeps optional price language clear', () => { assert.equal(formatPrice(1200), '৳1,200'); assert.equal(formatPrice(), 'Price on inquiry'); });
-test('customer phone numbers normalize to a unique international form', () => { assert.equal(normalizePhone('+880 1700-000000'), '+8801700000000'); assert.throws(() => normalizePhone('123')); });
+test('customer phone numbers normalize to a unique international form', () => { assert.equal(normalizePhone('+880 1700-000000'), '+8801700000000'); assert.equal(normalizePhone('01700-000000'), '+8801700000000'); assert.throws(() => normalizePhone('123')); });
 test('customer validation normalizes phone, validates name and address', () => {
   const customer = validateCustomer({
     name: 'Faisal Ahmed',
@@ -11,7 +12,7 @@ test('customer validation normalizes phone, validates name and address', () => {
     address: 'House 12, Road 4, Dhanmondi, Dhaka',
   });
   assert.equal(customer.name, 'Faisal Ahmed');
-  assert.equal(customer.phone, '+01712345678');
+  assert.equal(customer.phone, '+8801712345678');
   assert.equal(customer.address, 'House 12, Road 4, Dhanmondi, Dhaka');
   assert.throws(() => validateCustomer({ name: '', phone: '01712345678', address: 'Dhaka' }));
 });
@@ -19,7 +20,7 @@ test('team member validation handles name, designation, photo, bio, order and so
   const member = validateTeamMember({
     name: 'Dr. Sarah Rahman',
     designation: 'Head of Quality Assurance',
-    photo: '/images/about.webp',
+    photo: '/images/story.webp',
     bio: 'Oversees product safety protocols and medical supplies standards.',
     order: 1,
     social: [
@@ -31,7 +32,7 @@ test('team member validation handles name, designation, photo, bio, order and so
 
   assert.equal(member.name, 'Dr. Sarah Rahman');
   assert.equal(member.designation, 'Head of Quality Assurance');
-  assert.equal(member.photo, '/images/about.webp');
+  assert.equal(member.photo, '/images/story.webp');
   assert.equal(member.bio, 'Oversees product safety protocols and medical supplies standards.');
   assert.equal(member.order, 1);
   assert.equal(member.social?.length, 2);
@@ -66,10 +67,33 @@ test('contact info validation preserves customized fields and applies clean defa
   assert.equal(custom.title, 'Reach out to our specialists.');
   assert.equal(custom.mapUrl, 'https://www.google.com/maps/embed?pb=test');
 
+  // Nothing is invented: unset details stay empty (and are hidden on the site).
   const fallback = validateContactInfo({});
-  assert.ok(fallback.phone.length > 0);
-  assert.ok(fallback.email.includes('@'));
+  assert.equal(fallback.phone, '');
+  assert.equal(fallback.email, '');
+  assert.equal(fallback.hours, '');
   assert.ok(fallback.address.length > 0);
+
+  // Old placeholder values saved by earlier versions are cleaned up.
+  const legacy = validateContactInfo({ phone: '+880 1711-000000', whatsappNumber: '+880 1711-000000' });
+  assert.equal(legacy.phone, '');
+  assert.equal(legacy.whatsappNumber, '');
+  assert.throws(() => validateContactInfo({ email: 'not-an-email' }));
+  assert.throws(() => validateContactInfo({ mapUrl: 'javascript:alert(1)' }));
+});
+test('names without Latin letters get a unique fallback slug instead of an empty one', () => {
+  const a = validateProduct({ name: 'প্রোফার্টি গ্রো', categoryId: 'growth-regulators' });
+  const b = validateProduct({ name: 'প্রো হিউম্যাক্স', categoryId: 'growth-regulators' });
+  assert.match(a.slug, /^product-[0-9a-f]{8}$/);
+  assert.notEqual(a.slug, b.slug);
+  assert.match(validateCategory({ name: 'বালাইনাশক' }).slug, /^category-[0-9a-f]{8}$/);
+  // A slug typed by the admin is kept.
+  assert.equal(validateProduct({ name: 'প্রোফার্টি গ্রো', slug: 'profarty-grow', categoryId: 'x' }).slug, 'profarty-grow');
+});
+test('legacy gallery items stored in the database can be edited without re-uploading', () => {
+  const input = { title: 'Old upload', mediaType: 'image', sourceType: 'blob', mediaUrl: '/api/gallery-media/abc/' };
+  assert.throws(() => validateGallery(input), /Upload a media file/);
+  assert.equal(validateGallery(input, { hasStoredBlob: true }).title, 'Old upload');
 });
 test('product validation derives a safe slug and rejects invalid sale prices', () => { assert.equal(validateProduct({ name: 'Care Box', categoryId: 'category-one', salePrice: 100, price: 120 }).slug, 'care-box'); assert.throws(() => validateProduct({ name: 'Care Box', categoryId: 'category-one', salePrice: 140, price: 120 })); });
 test('product validation preserves images, features, specifications, and flags', () => {
@@ -164,3 +188,13 @@ test('gallery validation accepts external video URLs, relative image paths, cate
   );
 });
 
+test('an incomplete DATABASE_URL is detected without echoing it', () => {
+  // The value split across two .env lines: only the scheme and user name survive.
+  assert.match(databaseUrlProblem('mysql://some_user') ?? '', /user name and @host/);
+  assert.match(databaseUrlProblem('mysql://user:secret@localhost:3306') ?? '', /database name/);
+  assert.match(databaseUrlProblem('postgres://user:secret@localhost/db') ?? '', /mysql:\/\//);
+  assert.equal(databaseUrlProblem('mysql://user:p%40ss@localhost:3306/a2'), null);
+  assert.equal(databaseUrlProblem('mysql://root@127.0.0.1:3407/a2_test'), null);
+  for (const url of ['mysql://some_user', 'mysql://user:secret@localhost:3306', 'not a url secret'])
+    assert.doesNotMatch(databaseUrlProblem(url) ?? '', /secret|some_user/);
+});

@@ -1,8 +1,8 @@
 'use client';
 import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
-import { products } from '@/data/products';
 import { getOrderSnapshot, setOrder } from '@/lib/order-store';
+import { useOrder } from './order-provider';
 interface Tool {
   name: string;
   title: string;
@@ -17,6 +17,7 @@ type ModelDocument = Document & {
   };
 };
 export function WebMCP() {
+  const { catalog } = useOrder();
   useEffect(() => {
     const context = (document as ModelDocument).modelContext;
     if (!context?.registerTool) return;
@@ -35,7 +36,7 @@ export function WebMCP() {
         name: 'stage_order_items',
         title: 'Add products to inquiry bag',
         description:
-          'Add sample catalog products to the local inquiry bag. Does not send an inquiry, place an order, or take payment.',
+          'Add catalog products to the local inquiry bag. Does not send an inquiry, place an order, or take payment.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -79,7 +80,7 @@ export function WebMCP() {
               !Number.isInteger(item.quantity) ||
               item.quantity < 1 ||
               item.quantity > 99 ||
-              !products.some((p) => p.id === item.productId && p.inStock !== false)
+              !catalog.some((p) => p.id === item.productId && p.inStock !== false)
             )
               throw Error('Unknown product or invalid quantity.');
             return { productId: item.productId, quantity: item.quantity };
@@ -99,6 +100,6 @@ export function WebMCP() {
       }
     }
     return () => lifecycle.abort();
-  }, []);
+  }, [catalog]);
   return null;
 }

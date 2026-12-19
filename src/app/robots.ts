@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
 import { site } from '@/data/site';
-export const dynamic = 'force-static';
-export default function robots(): MetadataRoute.Robots {
+import { getSiteContent } from '@/server/repository';
+export const dynamic = 'force-dynamic';
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const { seo } = await getSiteContent();
   return {
     rules: {
       userAgent: '*',
-      ...(site.sampleMode ? { disallow: '/' } : { allow: '/', disallow: '/admin/' }),
+      ...(seo.indexing ? { allow: '/', disallow: ['/admin/', '/api/'] } : { disallow: '/' }),
     },
     sitemap: `${site.url}/sitemap.xml`,
   };

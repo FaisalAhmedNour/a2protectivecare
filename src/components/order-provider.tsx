@@ -4,12 +4,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { ShoppingBag, Minus, Plus, Trash2, LoaderCircle, ArrowUpRight } from 'lucide-react';
-import { products } from '@/data/products';
 import { sanitizeOrder } from '@/lib/order';
 import {
   getOrderSnapshot,
@@ -17,13 +17,15 @@ import {
   setOrder,
   subscribeOrder,
 } from '@/lib/order-store';
-import type { OrderLine } from '@/types/catalog';
+import type { OrderLine, OrderProduct } from '@/types/catalog';
 import { Dialog } from './ui/dialog';
 import { Media } from './ui/media';
 import { buildOrderMessage, generateWhatsAppOrderUrl } from '@/lib/whatsapp';
 import { formatPrice } from '@/lib/utils';
+import { useSiteConfig } from './site-config';
 type OrderContextType = {
   lines: OrderLine[];
+  catalog: OrderProduct[];
   add: (id: string, quantity?: number) => void;
   show: () => void;
 };
@@ -33,65 +35,87 @@ export function useOrder() {
   if (!ctx) throw Error('Order provider missing');
   return ctx;
 }
-export function OrderProvider({ children }: { children: ReactNode }) {
-  const { lines, storageError } = useSyncExternalStore(
+
+/** Saves the customer and inquiry on the server before WhatsApp opens. Prices are set server-side. */
+export async function saveInquiry(form: HTMLFormElement, items: { product: OrderProduct | { id: string }; quantity: number }[], message: string) {
+  const data = new FormData(form);
+  const value = (key: string) => String(data.get(key) || '').trim();
+  const response = await fetch('/api/inquiries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      name: value('name'),
+      phone: value('phone'),
+      address: value('address'),
+      items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      message,
+    }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'Could not save your inquiry.');
+}
+
+export function OrderProvider({ children, catalog }: { children: ReactNode; catalog: OrderProduct[] }) {
+  const { lines: storedLines, storageError } = useSyncExternalStore(
     subscribeOrder,
     getOrderSnapshot,
     getServerOrderSnapshot,
   );
+  const { whatsappNumber, whatsapp } = useSiteConfig();
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [customerOpen, setCustomerOpen] = useState(false);
   const [savingInquiry, setSavingInquiry] = useState(false);
   const [inquiryError, setInquiryError] = useState('');
+  const byId = useMemo(() => new Map(catalog.map((p) => [p.id, p])), [catalog]);
+  const isKnown = useCallback((id: string) => byId.has(id), [byId]);
+  // Lines for products that were removed from the catalog are ignored.
+  const lines = useMemo(() => storedLines.filter((l) => byId.has(l.productId)), [storedLines, byId]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const add = useCallback((id: string, quantity = 1) => {
-    const product = products.find((p) => p.id === id);
-    if (
-      !product ||
-      product.inStock === false ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > 99
-    )
-      return;
-    setOrder((current) => sanitizeOrder([...current, { productId: id, quantity }]));
-    setNotice(`${product.name} added to your order`);
-  }, []);
+  const add = useCallback(
+    (id: string, quantity = 1) => {
+      const product = byId.get(id);
+      if (!product || product.inStock === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 99) return;
+      setOrder((current) => sanitizeOrder([...current, { productId: id, quantity }], isKnown));
+      setNotice(`${product.name} added to your order`);
+    },
+    [byId, isKnown],
+  );
   const update = (id: string, quantity: number) =>
     setOrder((current) =>
       quantity < 1
-        ? current.filter((l) => l.productId !== id)
-        : sanitizeOrder(current.map((l) => (l.productId === id ? { ...l, quantity } : l))),
+        ? sanitizeOrder(current.filter((l) => l.productId !== id), isKnown)
+        : sanitizeOrder(current.map((l) => (l.productId === id ? { ...l, quantity } : l)), isKnown),
     );
   const items = lines.flatMap((l) => {
-    const product = products.find((p) => p.id === l.productId);
+    const product = byId.get(l.productId);
     return product ? [{ product, quantity: l.quantity }] : [];
   });
-  const total = items.reduce((sum, item) => sum + ((item.product.salePrice ?? item.product.price ?? 0) * item.quantity), 0);
+  const total = items.reduce((sum, item) => sum + (item.product.salePrice ?? item.product.price ?? 0) * item.quantity, 0);
   const hasPrices = items.every((item) => item.product.salePrice !== undefined || item.product.price !== undefined);
   async function submitInquiry(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSavingInquiry(true); setInquiryError('');
-    const data = new FormData(event.currentTarget);
-    const value = (key: string) => String(data.get(key) || '').trim();
-    const message = buildOrderMessage(items);
-    const payloadItems = items.map(({ product, quantity }) => ({ productId: product.id, name: product.name, quantity, unitPrice: product.salePrice ?? product.price, subtotal: product.price === undefined && product.salePrice === undefined ? undefined : (product.salePrice ?? product.price)! * quantity }));
+    event.preventDefault();
+    setSavingInquiry(true);
+    setInquiryError('');
     try {
-      const response = await fetch('/api/inquiries', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: value('name'), phone: value('phone'), address: value('address'), items: payloadItems, message }) });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Could not save your inquiry.');
-      const url = generateWhatsAppOrderUrl({ items });
-      setCustomerOpen(false); setOpen(false);
-      if (url) window.open(url, '_blank', 'noopener,noreferrer'); else setNotice('Inquiry saved. Add the WhatsApp number to continue.');
-    } catch (error) { setInquiryError(error instanceof Error ? error.message : 'Could not save your inquiry.'); }
-    finally { setSavingInquiry(false); }
+      await saveInquiry(event.currentTarget, items, buildOrderMessage(items, undefined, whatsapp));
+      const url = generateWhatsAppOrderUrl({ items, number: whatsappNumber, templates: whatsapp });
+      setCustomerOpen(false);
+      setOpen(false);
+      if (url) window.open(url, '_blank', 'noopener,noreferrer');
+      else setNotice('Inquiry saved. We will contact you shortly.');
+    } catch (error) {
+      setInquiryError(error instanceof Error ? error.message : 'Could not save your inquiry.');
+    } finally {
+      setSavingInquiry(false);
+    }
   }
   return (
-    <OrderContext.Provider value={{ lines, add, show: () => setOpen(true) }}>
+    <OrderContext.Provider value={{ lines, catalog, add, show: () => setOpen(true) }}>
       {children}
       <div aria-live="polite" className={`toast ${notice ? 'visible' : ''}`}>
         {notice}
@@ -115,7 +139,7 @@ export function OrderProvider({ children }: { children: ReactNode }) {
             <ul className="order-list">
               {items.map(({ product, quantity }) => (
                 <li key={product.id}>
-                  <Media src={product.images[0]} alt={`${product.name} concept`} sizes="96px" />
+                  <Media src={product.image || '/images/medicine.webp'} alt={product.name} sizes="96px" />
                   <div>
                     <h3>{product.name}</h3>
                     <span className="small muted">
@@ -166,17 +190,24 @@ export function OrderProvider({ children }: { children: ReactNode }) {
       </Dialog>
       <Dialog open={customerOpen} onClose={() => setCustomerOpen(false)} title="Your delivery details">
         <p className="small muted">We save these details with your inquiry so the team can follow up. WhatsApp opens after the inquiry is saved.</p>
-        <form className="customer-form" onSubmit={submitInquiry}>
-          <label>Your name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
-          <label>Phone number<input name="phone" required type="tel" minLength={7} maxLength={25} autoComplete="tel" /></label>
-          <label>Delivery address<textarea name="address" required minLength={5} maxLength={500} rows={3} autoComplete="street-address" /></label>
-          {inquiryError && <p className="form-message error" role="alert">{inquiryError}</p>}
-          <button className="button button-primary" disabled={savingInquiry}>{savingInquiry ? <><LoaderCircle size={18} /> Saving inquiry…</> : <>Save and open WhatsApp <ArrowUpRight size={18} /></>}</button>
-        </form>
+        <CustomerFields error={inquiryError} saving={savingInquiry} onSubmit={submitInquiry} />
       </Dialog>
     </OrderContext.Provider>
   );
 }
+
+export function CustomerFields({ error, saving, onSubmit }: { error: string; saving: boolean; onSubmit: (event: React.FormEvent<HTMLFormElement>) => void }) {
+  return (
+    <form className="customer-form" onSubmit={onSubmit}>
+      <label>Your name<input name="name" required minLength={2} maxLength={100} autoComplete="name" /></label>
+      <label>Phone number<input name="phone" required type="tel" minLength={7} maxLength={20} autoComplete="tel" /></label>
+      <label>Delivery address<textarea name="address" required minLength={5} maxLength={500} rows={3} autoComplete="street-address" /></label>
+      {error && <p className="form-message error" role="alert">{error}</p>}
+      <button className="button button-primary" disabled={saving}>{saving ? <><LoaderCircle size={18} /> Saving inquiry…</> : <>Save and open WhatsApp <ArrowUpRight size={18} /></>}</button>
+    </form>
+  );
+}
+
 export function AddToOrder({
   productId,
   quantity = 1,
@@ -188,15 +219,14 @@ export function AddToOrder({
   compact?: boolean;
   disabled?: boolean;
 }) {
-  const { add } = useOrder();
+  const { add, catalog } = useOrder();
+  const name = catalog.find((p) => p.id === productId)?.name ?? 'product';
   return (
     <button
       disabled={disabled}
       className={compact ? 'add-button' : 'button button-primary'}
       onClick={() => add(productId, quantity)}
-      aria-label={
-        compact ? `Add ${products.find((p) => p.id === productId)?.name} to order` : undefined
-      }
+      aria-label={compact ? `Add ${name} to order` : undefined}
     >
       <Plus size={18} />
       {!compact && 'Add to order'}

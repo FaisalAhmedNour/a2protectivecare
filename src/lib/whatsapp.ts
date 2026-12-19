@@ -1,19 +1,26 @@
 import { site } from '@/data/site';
+import { DEFAULT_SITE_CONTENT, type WhatsAppTemplates } from '@/lib/site-content';
 import type { Product } from '@/types/catalog';
+import type { ContactInput } from './contact';
+import { toInternationalPhone } from './phone';
 import { formatPrice } from './utils';
 export interface OrderItem {
-  product: Product;
+  product: Pick<Product, 'name' | 'slug' | 'sku' | 'price' | 'salePrice' | 'sample'>;
   quantity: number;
 }
-export function normalizeWhatsAppNumber(raw: string) {
-  const number = raw.replace(/[\s()+-]/g, '');
-  return /^[1-9]\d{6,14}$/.test(number) ? number : null;
+/** Digits for a wa.me link; numbers without a country code are taken as Bangladeshi (+880). */
+export function normalizeWhatsAppNumber(raw: string | null | undefined) {
+  return toInternationalPhone(raw);
 }
-export function buildOrderMessage(items: OrderItem[], origin = site.url) {
+export function buildOrderMessage(
+  items: OrderItem[],
+  origin = site.url,
+  templates: WhatsAppTemplates = DEFAULT_SITE_CONTENT.whatsapp,
+) {
   if (!items.length) throw new Error('Add a product before preparing an inquiry.');
   const single = items.length === 1;
   return [
-    single ? site.singleOrderGreeting : site.orderGreeting,
+    single ? templates.singleOrderGreeting : templates.orderGreeting,
     '',
     ...items.map(({ product, quantity }, i) => {
       if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99)
@@ -22,7 +29,7 @@ export function buildOrderMessage(items: OrderItem[], origin = site.url) {
         `${single ? 'Product:' : `${i + 1}.`} ${product.name}${product.sample ? ' [SAMPLE]' : ''}`,
         `   Quantity: ${quantity}`,
         product.sku ? `   SKU: ${product.sku}` : '',
-        product.price !== undefined
+        product.price !== undefined || product.salePrice !== undefined
           ? `   Unit price: ${formatPrice(product.salePrice ?? product.price)}`
           : '',
         `   Product link: ${new URL(`/products/${product.slug}/`, origin).toString()}`,
@@ -31,7 +38,7 @@ export function buildOrderMessage(items: OrderItem[], origin = site.url) {
         .join('\n');
     }),
     '',
-    single ? site.singleOrderClosing : site.orderClosing,
+    single ? templates.singleOrderClosing : templates.orderClosing,
   ].join('\n');
 }
 export function generateWhatsAppOrderUrl({
@@ -40,19 +47,34 @@ export function generateWhatsAppOrderUrl({
   items,
   number = site.whatsappNumber,
   origin = site.url,
+  templates,
 }: {
-  product?: Product;
+  product?: OrderItem['product'];
   quantity?: number;
   items?: OrderItem[];
-  number?: string;
+  number?: string | null;
   origin?: string;
+  templates?: WhatsAppTemplates;
 }) {
   const phone = normalizeWhatsAppNumber(number);
   if (!phone) return null;
   const lines = items ?? (product ? [{ product, quantity: quantity ?? 1 }] : []);
-  return `https://wa.me/${phone}?text=${encodeURIComponent(buildOrderMessage(lines, origin))}`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(buildOrderMessage(lines, origin, templates))}`;
 }
-export function generateWhatsAppContactUrl(message = site.contactGreeting) {
-  const number = normalizeWhatsAppNumber(site.whatsappNumber);
-  return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
+/** The contact-form message a visitor sends on WhatsApp after it is saved. Empty optional fields are left out. */
+export function buildContactMessage(input: ContactInput) {
+  const details = [
+    `Name: ${input.name.trim()}`,
+    `Phone: ${input.phone.trim()}`,
+    input.email.trim() && `Email: ${input.email.trim()}`,
+    input.subject.trim() && `Subject: ${input.subject.trim()}`,
+  ].filter(Boolean);
+  return [`Hello ${site.name}, I sent this message through your website.`, '', ...details, '', input.message.trim()].join('\n');
+}
+export function generateWhatsAppContactUrl(
+  message = DEFAULT_SITE_CONTENT.whatsapp.contactGreeting,
+  number: string | null | undefined = site.whatsappNumber,
+) {
+  const phone = normalizeWhatsAppNumber(number);
+  return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}` : null;
 }

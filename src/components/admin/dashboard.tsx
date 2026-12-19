@@ -18,12 +18,15 @@ import {
   ShoppingBag,
   Star,
   Trash2,
-  Upload,
   User,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { COMPANY_ADDRESS } from '@/data/site';
+import { toInternationalPhone } from '@/lib/phone';
+import { MediaUploadButton } from '@/components/admin/media-upload';
+import { SiteContentEditor } from '@/components/admin/site-content-editor';
 
 type Resource = 'products' | 'categories' | 'team' | 'gallery' | 'customers';
 type Item = { id?: string; [key: string]: unknown };
@@ -54,6 +57,7 @@ const display = (value: unknown) =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
 const tabs = [
+  { id: 'site', label: 'Site content' },
   { id: 'products', label: 'Products' },
   { id: 'categories', label: 'Categories' },
   { id: 'customers', label: 'Customers' },
@@ -65,7 +69,7 @@ const tabs = [
 
 const editable: Resource[] = ['products', 'categories', 'team', 'gallery', 'customers'];
 
-export function AdminDashboard({ initialData }: { initialData: unknown }) {
+export function AdminDashboard({ initialData, database = true }: { initialData: unknown; database?: boolean }) {
   const router = useRouter();
   const [active, setActive] = useState<(typeof tabs)[number]['id']>('products');
   const [data, setData] = useState<Record<string, Item[]>>(
@@ -74,11 +78,11 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
   const [contactInfo, setContactInfo] = useState<ContactInfoItem>(() => {
     const init = (initialData as Record<string, unknown>)?.contactInfo;
     return (init as ContactInfoItem) || {
-      phone: '+880 1711-000000',
-      whatsappNumber: '+880 1711-000000',
-      email: 'care@a2protectiveagrocare.com',
-      address: 'Road 11, Banani, Dhaka-1213, Bangladesh',
-      hours: 'Saturday – Thursday: 9:00 AM – 8:00 PM',
+      phone: '',
+      whatsappNumber: '',
+      email: '',
+      address: COMPANY_ADDRESS,
+      hours: '',
       title: 'Let’s talk about what you need.',
       description:
         'A product question, an availability inquiry, or a business conversation. Start here.',
@@ -97,7 +101,7 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
       products: {
         name: '',
         slug: '',
-        categoryId: data.categories?.[0]?.id ? String(data.categories[0].id) : 'category-one',
+        categoryId: data.categories?.[0]?.id ? String(data.categories[0].id) : '',
         shortDescription: '',
         description: '',
         price: '',
@@ -132,8 +136,7 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
         image: '/images/hero.webp',
         mediaType: 'image',
         sourceType: 'url',
-        mediaUrl: '',
-        mediaBlob: '',
+        mediaUrl: '/images/hero.webp',
         mimeType: '',
         visible: true,
         order: 0,
@@ -187,10 +190,16 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
       if (!confirm('Delete this item?')) return;
     }
     try {
-      await fetch(`/api/admin/${active}?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const response = await fetch(`/api/admin/${active}?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        setNotice(result.error || 'Could not delete item.');
+        return;
+      }
+      setNotice('Deleted.');
       await load();
     } catch {
-      setNotice('Could not delete item.');
+      setNotice('Network error. Could not delete item.');
     }
   }
 
@@ -238,6 +247,15 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
         </button>
       </header>
 
+      {!database && (
+        <p className="admin-error admin-no-database" role="alert">
+          <strong>Not connected to a database.</strong> You are seeing the built-in sample data, and anything
+          you save here is lost when the app restarts. Add DB_HOST, DB_NAME, DB_USER and DB_PASSWORD to the
+          .env file in the app folder on the server, restart the app, and check that /api/health/ shows
+          &quot;db&quot;:&quot;ok&quot;.
+        </p>
+      )}
+
       <div className="admin-stat-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
         <div>
           <span>Products</span>
@@ -283,7 +301,7 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
               }}
             >
               {tab.label}
-              <span>{data[tab.id]?.length || 0}</span>
+              {tab.id !== 'site' && <span>{data[tab.id]?.length || 0}</span>}
             </button>
           ))}
         </aside>
@@ -355,7 +373,12 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
             </form>
           )}
 
-          {active === 'contacts' ? (
+          {/* Kept mounted so unsaved site-content edits survive switching tabs. */}
+          <div hidden={active !== 'site'}>
+            <SiteContentEditor setNotice={setNotice} />
+          </div>
+
+          {active === 'site' ? null : active === 'contacts' ? (
             <ContactsManager
               key={JSON.stringify(contactInfo)}
               contactInfo={contactInfo}
@@ -453,11 +476,11 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
                           {active === 'gallery' && (
                             <div className="admin-gallery-thumb">
                               {item.mediaType === 'video' ? (
-                                <video src={String(item.mediaUrl || item.mediaBlob || '')} />
+                                <video src={String(item.mediaUrl || '')} preload="metadata" muted />
                               ) : (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img
-                                  src={String(item.mediaUrl || item.image || item.mediaBlob || '/images/hero.webp')}
+                                  src={String(item.mediaUrl || item.image || '/images/hero.webp')}
                                   alt={String(item.title || 'Gallery media')}
                                 />
                               )}
@@ -648,9 +671,9 @@ export function AdminDashboard({ initialData }: { initialData: unknown }) {
                               <ExternalLink size={16} />
                             </Link>
                           )}
-                          {active === 'customers' && Boolean(item.phone) && (
+                          {active === 'customers' && toInternationalPhone(String(item.phone || '')) && (
                             <a
-                              href={`https://wa.me/${String(item.phone).replace(/\D/g, '')}`}
+                              href={`https://wa.me/${toInternationalPhone(String(item.phone))}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="icon-button"
@@ -748,10 +771,13 @@ function EditorFields({
           <label>
             Category
             <select
-              value={String(value.categoryId || (categories[0]?.id ?? 'category-one'))}
+              value={String(value.categoryId || '')}
               onChange={(e) => set('categoryId', e.target.value)}
               required
             >
+              <option value="" disabled>
+                {categories.length ? 'Choose a category' : 'Create a category first'}
+              </option>
               {categories.map((c) => (
                 <option key={String(c.id)} value={String(c.id)}>
                   {String(c.name || c.id)}
@@ -904,29 +930,12 @@ function ProductImagesManager({
     setValue((current) => (current ? { ...current, images: next } : current));
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-
-    files.forEach((file) => {
-      if (file.size > 15 * 1024 * 1024) {
-        alert('Each image must be 15 MB or smaller.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (reader.result) {
-          setValue((current) => {
-            if (!current) return current;
-            const curImages = Array.isArray(current.images) ? [...current.images] : [];
-            return { ...current, images: [...curImages, String(reader.result)] };
-          });
-        }
-      };
-      reader.readAsDataURL(file);
+  const appendImage = (url: string) =>
+    setValue((current) => {
+      if (!current) return current;
+      const curImages = Array.isArray(current.images) ? [...current.images] : [];
+      return { ...current, images: [...curImages, url] };
     });
-    e.target.value = '';
-  };
 
   const addUrl = () => {
     if (!urlInput.trim()) return;
@@ -956,10 +965,7 @@ function ProductImagesManager({
       </div>
 
       <div className="admin-image-actions">
-        <label className="upload-field" style={{ margin: 0 }}>
-          <Upload size={17} /> Upload Image(s) from device
-          <input type="file" accept="image/*" multiple onChange={handleFileUpload} />
-        </label>
+        <MediaUploadButton label="Upload image(s) from device" multiple onUploaded={appendImage} />
 
         <div className="admin-image-url-row">
           <input
@@ -1349,7 +1355,7 @@ function InquiriesManager({
   const processedInquiries = useMemo(() => {
     return inquiries.map((inq, idx) => {
       const id = String(inq.id || `inq-${idx}`);
-      const customerId = String(inq.customerId || inq.customer_id || '');
+      const customerId = String(inq.customerId || '');
       const matchedCustomer = customers.find((c) => c.id === customerId);
 
       const customerName =
@@ -1522,7 +1528,7 @@ function InquiriesManager({
         {filteredInquiries.length > 0 ? (
           <div className="admin-inbox-grid">
             {filteredInquiries.map((inq) => {
-              const rawPhone = inq.customerPhone.replace(/\D/g, '');
+              const rawPhone = toInternationalPhone(inq.customerPhone);
               const waReplyText = encodeURIComponent(
                 `Hello ${inq.customerName}, regarding your inquiry #${inq.id.slice(0, 8)} at A2 Protective Agro Care: We received your request and would like to confirm your order details.`,
               );
@@ -1828,25 +1834,8 @@ function CategoryEditorFields({
     { label: 'First Aid Kit', path: '/images/first-aid.webp' },
     { label: 'Care Essentials', path: '/images/essentials.webp' },
     { label: 'Hero Concept', path: '/images/hero.webp' },
-    { label: 'Facility & Lab', path: '/images/about.webp' },
+    { label: 'Brand Story', path: '/images/story.webp' },
   ];
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Image must be 15 MB or smaller.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (reader.result) {
-        set('image', String(reader.result));
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
 
   return (
     <>
@@ -1914,10 +1903,7 @@ function CategoryEditorFields({
         </div>
 
         <div className="admin-image-actions">
-          <label className="upload-field" style={{ margin: 0 }}>
-            <Upload size={17} /> Upload custom image from device
-            <input type="file" accept="image/*" onChange={handleFileUpload} />
-          </label>
+          <MediaUploadButton label="Upload custom image from device" onUploaded={(url) => set('image', url)} />
 
           <div className="admin-image-url-row">
             <input
@@ -2076,28 +2062,11 @@ function TeamEditorFields({
   ];
 
   const photoPresets = [
-    { label: 'Executive / Lab', path: '/images/about.webp' },
+    { label: 'Brand Story', path: '/images/story.webp' },
     { label: 'Healthcare Hero', path: '/images/hero.webp' },
     { label: 'Care Specialist', path: '/images/wellness.webp' },
     { label: 'Medical Supply', path: '/images/essentials.webp' },
   ];
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 15 * 1024 * 1024) {
-      alert('Photo must be 15 MB or smaller.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (reader.result) {
-        set('photo', String(reader.result));
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
 
   return (
     <>
@@ -2171,15 +2140,12 @@ function TeamEditorFields({
         </div>
 
         <div className="admin-image-actions">
-          <label className="upload-field" style={{ margin: 0 }}>
-            <Upload size={17} /> Upload photo from device
-            <input type="file" accept="image/*" onChange={handleFileUpload} />
-          </label>
+          <MediaUploadButton label="Upload photo from device" onUploaded={(url) => set('photo', url)} />
 
           <div className="admin-image-url-row">
             <input
               type="text"
-              placeholder="Or enter image URL / path (e.g. /images/about.webp or https://...)"
+              placeholder="Or enter image URL / path (e.g. /images/story.webp or https://...)"
               value={String(value.photo || '')}
               onChange={(e) => set('photo', e.target.value)}
             />
@@ -2251,44 +2217,25 @@ function GalleryEditorFields({
     { label: 'Wellness & Care', path: '/images/wellness.webp' },
     { label: 'First Aid Kit', path: '/images/first-aid.webp' },
     { label: 'Essentials Line', path: '/images/essentials.webp' },
-    { label: 'Lab & Facility', path: '/images/about.webp' },
   ];
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const isVideo = value.mediaType === 'video';
-    const maxSize = isVideo ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
-    if (file.size > maxSize) {
-      alert(`File must be ${isVideo ? '50 MB' : '15 MB'} or smaller.`);
-      return;
-    }
-    if (isVideo && !['video/mp4', 'video/webm'].includes(file.type)) {
-      alert('Videos must be MP4 or WebM format.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (reader.result) {
-        setValue((current) =>
-          current
-            ? {
-                ...current,
-                sourceType: 'blob',
-                mediaBlob: String(reader.result),
-                mimeType: file.type,
-                image: !isVideo ? String(reader.result) : (current.image || '/images/hero.webp'),
-                mediaUrl: '',
-              }
-            : current,
-        );
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  const activeMediaSrc = String(value.mediaUrl || value.image || value.mediaBlob || '');
+  const isVideo = value.mediaType === 'video';
+  // Older admin versions saved uploads inside the database; those items keep working until replaced.
+  const legacy = value.sourceType === 'blob';
+  const applyMedia = (url: string) =>
+    setValue((cur) =>
+      cur
+        ? {
+            ...cur,
+            sourceType: 'url',
+            mediaUrl: url,
+            image: cur.mediaType === 'video' ? '/images/hero.webp' : url,
+            mediaBlob: undefined,
+            mimeType: '',
+          }
+        : cur,
+    );
+  const activeMediaSrc = String(value.mediaUrl || value.image || '');
 
   return (
     <>
@@ -2356,37 +2303,28 @@ function GalleryEditorFields({
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <label>
-            Media Type
-            <select
-              value={String(value.mediaType || 'image')}
-              onChange={(e) => {
-                const nextType = e.target.value;
-                setValue((cur) => (cur ? { ...cur, mediaType: nextType } : cur));
-              }}
-            >
-              <option value="image">🖼 Image (Photography & Concepts)</option>
-              <option value="video">🎬 Video (MP4 / WebM Showcase)</option>
-            </select>
-          </label>
+        <label>
+          Media Type
+          <select
+            value={String(value.mediaType || 'image')}
+            onChange={(e) => {
+              const nextType = e.target.value;
+              setValue((cur) => (cur ? { ...cur, mediaType: nextType } : cur));
+            }}
+          >
+            <option value="image">🖼 Image (Photography & Concepts)</option>
+            <option value="video">🎬 Video (MP4 / WebM Showcase)</option>
+          </select>
+        </label>
 
-          <label>
-            Source Mode
-            <select
-              value={String(value.sourceType || 'url')}
-              onChange={(e) => {
-                const nextSource = e.target.value;
-                setValue((cur) => (cur ? { ...cur, sourceType: nextSource } : cur));
-              }}
-            >
-              <option value="url">URL or Relative Site Path</option>
-              <option value="blob">Upload File From Device</option>
-            </select>
-          </label>
-        </div>
+        {legacy && (
+          <p className="admin-helper">
+            This item uses a file saved inside the database by an older version of the admin. It still
+            works. Uploading a new file or entering a URL replaces it.
+          </p>
+        )}
 
-        {value.mediaType !== 'video' && (
+        {!isVideo && (
           <div className="admin-presets">
             <span style={{ fontSize: '0.75rem', color: 'var(--muted)', alignSelf: 'center' }}>
               Stock presets:
@@ -2396,19 +2334,7 @@ function GalleryEditorFields({
                 key={preset.path}
                 type="button"
                 className={`admin-preset-btn ${value.mediaUrl === preset.path || value.image === preset.path ? 'active' : ''}`}
-                onClick={() => {
-                  setValue((cur) =>
-                    cur
-                      ? {
-                          ...cur,
-                          sourceType: 'url',
-                          mediaUrl: preset.path,
-                          image: preset.path,
-                          mediaBlob: '',
-                        }
-                      : cur,
-                  );
-                }}
+                onClick={() => applyMedia(preset.path)}
               >
                 {preset.label}
               </button>
@@ -2417,41 +2343,23 @@ function GalleryEditorFields({
         )}
 
         <div className="admin-image-actions">
-          <label className="upload-field" style={{ margin: 0 }}>
-            <Upload size={17} />
-            {value.mediaType === 'video'
-              ? 'Upload video from device (MP4/WebM max 50MB)'
-              : 'Upload custom image from device (max 15MB)'}
-            <input
-              type="file"
-              accept={value.mediaType === 'video' ? 'video/mp4,video/webm' : 'image/*'}
-              onChange={handleFileUpload}
-            />
-          </label>
+          <MediaUploadButton
+            key={isVideo ? 'video' : 'image'}
+            kind={isVideo ? 'video' : 'image'}
+            label={isVideo ? 'Upload video from device (MP4/WebM, max 50 MB)' : 'Upload image from device'}
+            onUploaded={applyMedia}
+          />
 
           <div className="admin-image-url-row">
             <input
               type="text"
               placeholder={
-                value.mediaType === 'video'
+                isVideo
                   ? 'Or enter video URL (e.g. https://.../video.mp4)'
                   : 'Or enter image URL / path (e.g. /images/hero.webp)'
               }
-              value={String(value.mediaUrl || value.image || '')}
-              onChange={(e) => {
-                const v = e.target.value;
-                setValue((cur) =>
-                  cur
-                    ? {
-                        ...cur,
-                        sourceType: 'url',
-                        mediaUrl: v,
-                        image: v,
-                        mediaBlob: '',
-                      }
-                    : cur,
-                );
-              }}
+              value={legacy ? '' : String(value.mediaUrl || value.image || '')}
+              onChange={(e) => applyMedia(e.target.value)}
             />
           </div>
         </div>
@@ -2475,9 +2383,7 @@ function GalleryEditorFields({
             <div style={{ minWidth: 0, flex: 1 }}>
               <strong style={{ fontSize: '0.9rem', display: 'block' }}>Active Media Asset</strong>
               <span className="admin-helper" style={{ wordBreak: 'break-all' }}>
-                {activeMediaSrc.startsWith('data:')
-                  ? `Uploaded ${value.mediaType === 'video' ? 'video' : 'image'} data file`
-                  : activeMediaSrc}
+                {legacy ? 'File stored in the database (older upload)' : activeMediaSrc}
               </span>
             </div>
             <button
@@ -2485,18 +2391,8 @@ function GalleryEditorFields({
               className="button button-outline"
               style={{ padding: '6px 12px', fontSize: '0.8rem' }}
               onClick={() => {
-                setValue((cur) =>
-                  cur
-                    ? {
-                        ...cur,
-                        mediaUrl: '/images/hero.webp',
-                        image: '/images/hero.webp',
-                        mediaBlob: '',
-                        mediaType: 'image',
-                        sourceType: 'url',
-                      }
-                    : cur,
-                );
+                setValue((cur) => (cur ? { ...cur, mediaType: 'image' } : cur));
+                applyMedia('/images/hero.webp');
               }}
             >
               Reset to Default
@@ -2929,7 +2825,7 @@ function ContactsManager({
           <div className="admin-inbox-grid">
             {filteredContacts.map((msg) => {
               const status = msg.status || 'new';
-              const rawPhone = String(msg.phone || '').replace(/\D/g, '');
+              const rawPhone = toInternationalPhone(String(msg.phone || ''));
               const waText = encodeURIComponent(
                 `Hello ${msg.name || 'there'}, thank you for contacting A2 Protective Agro Care regarding your inquiry: "${msg.subject || 'Product Inquiry'}". How can we assist you?`
               );

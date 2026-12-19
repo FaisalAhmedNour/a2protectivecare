@@ -1,9 +1,9 @@
 import type { MetadataRoute } from 'next';
 import { site } from '@/data/site';
-import { products } from '@/data/products';
-import { categories } from '@/data/categories';
-export const dynamic = 'force-static';
-export default function sitemap(): MetadataRoute.Sitemap {
+import { getPublicCategories, getPublicProducts } from '@/server/repository';
+export const dynamic = 'force-dynamic';
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [products, categories] = await Promise.all([getPublicProducts(), getPublicCategories()]);
   return [
     '',
     'about/',

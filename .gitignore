@@ -12,3 +12,6 @@ qa/screenshots/
 .zip*
 *.zip
 .cpanel-build/
+# Admin uploads (served from <app root>/uploads; back them up, never commit them)
+/uploads/
+/build_production/

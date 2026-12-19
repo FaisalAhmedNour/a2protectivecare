@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { Media } from './ui/media';
 export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
   return (
     <nav aria-label="Breadcrumb" className="breadcrumb">
@@ -21,17 +22,32 @@ export function PageHeading({
   title,
   eyebrow,
   description,
+  breadcrumb,
+  image,
+  imageAlt = '',
 }: {
   title: string;
   eyebrow: string;
   description: string;
+  /** Breadcrumb label; defaults to the eyebrow. */
+  breadcrumb?: string;
+  /** Optional image shown beside the heading. */
+  image?: string;
+  imageAlt?: string;
 }) {
-  return (
-    <section className="page-hero container">
-      <Breadcrumb items={[{ label: eyebrow }]} />
-      <span className="eyebrow">{eyebrow}</span>
+  const text = (
+    <>
+      <Breadcrumb items={[{ label: breadcrumb || eyebrow }]} />
+      {eyebrow && <span className="eyebrow">{eyebrow}</span>}
       <h1>{title}</h1>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
+    </>
+  );
+  if (!image) return <section className="page-hero container">{text}</section>;
+  return (
+    <section className="page-hero page-hero-with-image container">
+      <div>{text}</div>
+      <Media src={image} alt={imageAlt} preload sizes="(max-width: 900px) 100vw, 45vw" />
     </section>
   );
 }

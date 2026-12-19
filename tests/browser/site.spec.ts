@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+const GROW = 'প্রোফার্টি গ্রো (Profarty Grow)';
+const HUMAX = 'প্রো হিউম্যাক্স (Pro Humax)';
 const routes = [
   '/',
   '/products/',
-  '/products/tablet-format/',
+  '/products/profarty-grow/',
   '/categories/',
-  '/categories/category-one/',
+  '/categories/growth-regulators/',
   '/about/',
   '/team/',
   '/gallery/',
@@ -63,31 +65,31 @@ test('catalog search, category filter, sorting, empty state and load more', asyn
   await expect(page.locator('.product-card')).toHaveCount(8);
   await page.getByRole('button', { name: /Load more/ }).click();
   await expect(page.locator('.product-card')).toHaveCount(9);
-  await page.getByLabel('Search the catalog').fill('tablet');
+  await page.getByLabel('Search the catalog').fill('humax');
   await expect(page.locator('.product-card')).toHaveCount(1);
   await page.getByLabel('Search the catalog').fill('unknown product');
   await expect(page.getByRole('heading', { name: 'No products found.' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).first().click();
-  await page.getByLabel('Category', { exact: true }).selectOption('category-three');
-  await expect(page.locator('.product-card')).toHaveCount(2);
-  await page.getByLabel('Sort by').selectOption('name');
-  await expect(page.locator('.product-card h2').first()).toHaveText('Dressing format');
+  await page.getByLabel('Category', { exact: true }).selectOption('micronutrients');
+  await expect(page.locator('.product-card')).toHaveCount(4);
+  await page.getByLabel('Sort by').selectOption('price-asc');
+  await expect(page.locator('.product-card h2').first()).toHaveText('প্রোম্যাগ গোল্ড (Promag Gold)');
 });
 test('order list: quantities, persistence, multi-product inquiry, remove and clear', async ({
   page,
 }) => {
-  await page.goto('/products/tablet-format/');
+  await page.goto('/products/profarty-grow/');
   await page.getByRole('button', { name: 'Increase quantity', exact: true }).click();
   await page.getByRole('button', { name: 'Add to order', exact: true }).click();
-  await page.goto('/products/oral-liquid-format/');
+  await page.goto('/products/pro-humax/');
   await page.getByRole('button', { name: 'Add to order', exact: true }).click();
   await page.reload();
   await page.getByRole('button', { name: 'Open order list, 3 items' }).click();
   const bag = page.getByRole('dialog', { name: 'Your order list' });
-  await expect(bag.getByText('Tablet format', { exact: true })).toBeVisible();
-  await expect(bag.getByText('Oral liquid format', { exact: true })).toBeVisible();
-  await bag.getByRole('button', { name: 'Increase Tablet format' }).click();
-  await bag.getByRole('button', { name: 'Decrease Tablet format' }).click();
+  await expect(bag.getByText(GROW, { exact: true })).toBeVisible();
+  await expect(bag.getByText(HUMAX, { exact: true })).toBeVisible();
+  await bag.getByRole('button', { name: `Increase ${GROW}` }).click();
+  await bag.getByRole('button', { name: `Decrease ${GROW}` }).click();
   await bag.getByRole('button', { name: 'Continue to WhatsApp' }).click();
   const inquiry = page.getByRole('dialog', { name: 'Your delivery details' });
   await inquiry.getByLabel('Your name').fill('Test Person');
@@ -96,8 +98,8 @@ test('order list: quantities, persistence, multi-product inquiry, remove and cle
   await inquiry.getByRole('button', { name: /Save and open WhatsApp/ }).click();
   await page.getByRole('button', { name: 'Open order list, 3 items' }).click();
   const reopenedBag = page.getByRole('dialog', { name: 'Your order list' });
-  await reopenedBag.getByRole('button', { name: 'Remove Oral liquid format' }).click();
-  await expect(reopenedBag.getByText('Oral liquid format', { exact: true })).toHaveCount(0);
+  await reopenedBag.getByRole('button', { name: `Remove ${HUMAX}` }).click();
+  await expect(reopenedBag.getByText(HUMAX, { exact: true })).toHaveCount(0);
   await reopenedBag.getByRole('button', { name: 'Clear order' }).click();
   await expect(
     bag.getByRole('heading', { name: 'A little room for your essentials.' }),
@@ -126,6 +128,7 @@ test('gallery keyboard navigation, focus trap and restoration', async ({ page })
   await expect(trigger).toBeFocused();
 });
 test('contact uses native validation and honest unconfigured service state', async ({ page }) => {
+  await page.context().route(/^https:\/\/wa\.me\//, (route) => route.fulfill({ body: 'WhatsApp' }));
   await page.goto('/contact/');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
   await expect(page.getByLabel('Your name')).toBeFocused();
@@ -136,7 +139,7 @@ test('contact uses native validation and honest unconfigured service state', asy
   await page.getByLabel('Your message').fill('Please confirm product availability.');
   await page.getByRole('button', { name: 'Send inquiry' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'accepted by our contact service' }),
+    page.getByRole('status').filter({ hasText: 'Your message was saved' }),
   ).toBeVisible();
   await expect(page.getByLabel('Your name')).toHaveValue('');
 });
@@ -157,7 +160,7 @@ test('mobile menu closes on navigation and Escape', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 test('product thumbnails and single inquiry quantity', async ({ page }) => {
-  await page.goto('/products/tablet-format/');
+  await page.goto('/products/profarty-grow/');
   await page.getByRole('button', { name: 'View image 2', exact: true }).click();
   await expect(page.getByRole('button', { name: 'View image 2', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -188,7 +191,7 @@ test('accessibility scan on major page types and modal', async ({ page }) => {
   for (const route of [
     '/',
     '/products/',
-    '/products/tablet-format/',
+    '/products/profarty-grow/',
     '/categories/',
     '/about/',
     '/team/',

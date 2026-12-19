@@ -1,10 +1,11 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal } from 'lucide-react';
-import { products } from '@/data/products';
-import { categories } from '@/data/categories';
+import type { Category, Product } from '@/types/catalog';
 import { ProductCard } from './catalog-cards';
-export function CatalogBrowser({ categoryId, productData = products, categoryData = categories }: { categoryId?: string; productData?: typeof products; categoryData?: typeof categories }) {
+// Unpriced products sort last; the name breaks ties so the order is stable.
+const priceOf = (p: Product) => p.salePrice ?? p.price ?? Number.MAX_SAFE_INTEGER;
+export function CatalogBrowser({ categoryId, productData, categoryData }: { categoryId?: string; productData: Product[]; categoryData: Category[] }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState(categoryId || 'all');
   const [sort, setSort] = useState('featured');
@@ -23,7 +24,7 @@ export function CatalogBrowser({ categoryId, productData = products, categoryDat
           sort === 'name'
             ? a.name.localeCompare(b.name)
             : sort === 'price-asc'
-              ? (a.salePrice ?? a.price ?? Infinity) - (b.salePrice ?? b.price ?? Infinity)
+              ? priceOf(a) - priceOf(b) || a.name.localeCompare(b.name)
               : Number(b.featured ?? false) - Number(a.featured ?? false),
         ),
     [category, query, sort, productData, categoryData],

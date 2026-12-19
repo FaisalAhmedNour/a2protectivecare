@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/server/auth';
-import { getSnapshot, usingDatabase } from '@/server/repository';
+import { AuthError, requireAdmin } from '@/server/auth';
+import { getAdminSnapshot, usingDatabase } from '@/server/repository';
+
 export async function GET() {
-  try { await requireAdmin(); return NextResponse.json({ ...await getSnapshot(), database: usingDatabase() }); }
-  catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : 'Unauthorized' }, { status: 401 }); }
+  try {
+    await requireAdmin();
+    return NextResponse.json({ ...(await getAdminSnapshot()), database: usingDatabase() });
+  } catch (error) {
+    if (error instanceof AuthError) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    console.error('[admin] snapshot failed:', error);
+    return NextResponse.json({ error: 'The database could not be read. Check the server log.' }, { status: 503 });
+  }
 }

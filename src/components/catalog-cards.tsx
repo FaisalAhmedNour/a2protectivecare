@@ -1,7 +1,5 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
-import { categories } from '@/data/categories';
-import { products } from '@/data/products';
 import type { Category, Product } from '@/types/catalog';
 import { formatPrice } from '@/lib/utils';
 import { Media } from './ui/media';
@@ -9,11 +7,11 @@ import { AddToOrder } from './order-provider';
 export function ProductCard({
   product: p,
   headingLevel = 3,
-  categoryData = categories,
+  categoryData,
 }: {
   product: Product;
   headingLevel?: 2 | 3;
-  categoryData?: Category[];
+  categoryData: Category[];
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (
@@ -21,7 +19,7 @@ export function ProductCard({
       <Link href={`/products/${p.slug}/`} className="product-image-link">
         <Media
           src={p.images?.[0] || '/images/medicine.webp'}
-          alt={`${p.name} — packaging concept`}
+          alt={p.name}
           sizes="(max-width: 600px) 50vw, (max-width: 1000px) 33vw, 25vw"
         />
         <span className="badge">
@@ -61,12 +59,12 @@ export function CategoryCard({
   category: c,
   index = 0,
   headingLevel = 3,
-  productData = products,
+  productData,
 }: {
   category: Category;
   index?: number;
   headingLevel?: 2 | 3;
-  productData?: Product[];
+  productData: Product[];
 }) {
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   return (

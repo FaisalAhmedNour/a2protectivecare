@@ -3,21 +3,25 @@ import { PageHeading } from '@/components/page-heading';
 import { ContactForm } from '@/components/contact-form';
 import { WhatsAppAction } from '@/components/whatsapp-action';
 import { site } from '@/data/site';
-import { getPublicContactInfo } from '@/server/repository';
-import { pageMetadata } from '@/lib/seo';
+import { getPublicContactInfo, getSiteContent } from '@/server/repository';
+import { getWhatsAppNumber } from '@/server/site-config';
+import { sitePageMetadata } from '@/server/seo';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-
-export const metadata = pageMetadata(
-  'Contact',
-  'Get in touch with A2 Protective Agro Care about products, availability, and business inquiries.',
-  '/contact/',
-);
+export const generateMetadata = () =>
+  sitePageMetadata(
+    'Contact',
+    'Get in touch with A2 Protective Agro Care about products, availability, and business inquiries.',
+    '/contact/',
+  );
 
 export default async function Contact() {
-  const contact = await getPublicContactInfo();
-  const rawWhatsApp = contact.whatsappNumber.replace(/[\s()+-]/g, '');
+  const [contact, whatsappNumber, { socials }] = await Promise.all([
+    getPublicContactInfo(),
+    getWhatsAppNumber(),
+    getSiteContent(),
+  ]);
+  const address = contact.address || site.address;
 
   return (
     <>
@@ -34,40 +38,52 @@ export default async function Contact() {
             <br />
             start with a hello.
           </h2>
-          <p className="small muted">{contact.introduction || 'Good conversations start with a hello. Connect directly with our team.'}</p>
+          {contact.introduction && <p className="small muted">{contact.introduction}</p>}
           <dl>
-            <dt>Visit us</dt>
-            <dd>{contact.address || site.address}</dd>
-            <dt>Call</dt>
-            <dd>
-              <a href={`tel:${(contact.phone || site.phone).replace(/[\s()-]/g, '')}`}>
-                {contact.phone || site.phone}
-              </a>
-            </dd>
-            <dt>WhatsApp</dt>
-            <dd>
-              <a
-                href={rawWhatsApp ? `https://wa.me/${rawWhatsApp}` : '#'}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {contact.whatsappNumber || site.whatsappNumber}
-              </a>
-            </dd>
-            <dt>Email</dt>
-            <dd>
-              <a href={`mailto:${contact.email || site.email}`}>
-                {contact.email || site.email}
-              </a>
-            </dd>
-            <dt>Business hours</dt>
-            <dd>{contact.hours || site.hours}</dd>
-            {site.socials.length > 0 && (
+            {address && (
+              <>
+                <dt>Visit us</dt>
+                <dd>{address}</dd>
+              </>
+            )}
+            {contact.phone && (
+              <>
+                <dt>Call</dt>
+                <dd>
+                  <a href={`tel:${contact.phone.replace(/[\s()-]/g, '')}`}>{contact.phone}</a>
+                </dd>
+              </>
+            )}
+            {whatsappNumber && (
+              <>
+                <dt>WhatsApp</dt>
+                <dd>
+                  <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noopener noreferrer">
+                    {contact.whatsappNumber || `+${whatsappNumber}`}
+                  </a>
+                </dd>
+              </>
+            )}
+            {contact.email && (
+              <>
+                <dt>Email</dt>
+                <dd>
+                  <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                </dd>
+              </>
+            )}
+            {contact.hours && (
+              <>
+                <dt>Business hours</dt>
+                <dd>{contact.hours}</dd>
+              </>
+            )}
+            {socials.length > 0 && (
               <>
                 <dt>Social</dt>
                 <dd>
-                  {site.socials.map((s) => (
-                    <a key={s.url} href={s.url}>
+                  {socials.map((s) => (
+                    <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
                       {s.label}
                     </a>
                   ))}
@@ -101,7 +117,7 @@ export default async function Contact() {
           ) : (
             <div className="map-placeholder">
               <MapPin size={29} strokeWidth={1.5} />
-              <strong>{contact.address || 'Our location will appear here.'}</strong>
+              <strong>{address || 'Our location will appear here.'}</strong>
               <span>A map will be added once the map embed URL is configured in admin.</span>
             </div>
           )}

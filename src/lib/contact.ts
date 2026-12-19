@@ -1,4 +1,5 @@
 import { site } from '@/data/site';
+import { toInternationalPhone } from './phone';
 export interface ContactInput {
   name: string;
   phone: string;
@@ -9,7 +10,8 @@ export interface ContactInput {
 export function validateContact(input: ContactInput): string | null {
   if (input.name.trim().length < 2 || input.name.length > 100)
     return 'Enter a name between 2 and 100 characters.';
-  if (!/^[+\d\s()-]{7,25}$/.test(input.phone) || input.phone.replace(/\D/g, '').length < 7)
+  // 20 characters matches the contact_messages.phone column; the stored +880… form is at most 16.
+  if (!/^[+\d\s()-]{7,20}$/.test(input.phone) || !toInternationalPhone(input.phone))
     return 'Enter a valid phone number.';
   if (input.email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email) || input.email.length > 254))
     return 'Enter a valid email address.';
@@ -47,6 +49,6 @@ export async function submitContact(
     throw Error('Delivery was not confirmed. Your entries are still here; please try again.');
   return {
     status: 'sent',
-    message: 'Your message was accepted by our contact service. Thank you for getting in touch.',
+    message: 'Your message was saved. Thank you for getting in touch; we will contact you shortly.',
   };
 }

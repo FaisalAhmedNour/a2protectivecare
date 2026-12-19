@@ -1,6 +1,6 @@
 # A2 Protective Agro Care
 
-Next.js App Router + strict TypeScript medicine catalog, company portfolio, and local-first admin workspace. Green visual identity, original generated concept images, responsive local image variants, locally hosted Manrope, optional MySQL persistence, and WhatsApp inquiry ordering. There is no online payment system.
+Next.js App Router + strict TypeScript crop care catalog, company portfolio, and local-first admin workspace. Green visual identity, original generated concept images, responsive local image variants, locally hosted Manrope, optional MySQL persistence, and WhatsApp inquiry ordering. There is no online payment system.
 
 ## Run
 
@@ -20,15 +20,19 @@ On Windows PowerShell with script execution restricted, use `npm.cmd` instead of
 
 ## Configuration and launch
 
-Copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_WHATSAPP_NUMBER` to an international number with country code, and `NEXT_PUBLIC_SITE_URL` to the canonical origin. These are public configuration, never secret credentials. Next.js static builds embed these values, so rebuild after changes.
+Copy `.env.example` to `.env.local` and set `DATABASE_URL`, `SESSION_SECRET` (32+ random characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `NEXT_PUBLIC_SITE_URL` (the canonical origin). In production the server refuses to sign admins in while the secret or the admin account still has its example value.
 
-`src/data/site.ts` owns business contact settings, the WhatsApp message greeting/closing, social links, and `sampleMode`. The supplied business name is **A2 Protective Agro Care**, brand color **green**, product type **medicine**. No verified products, contact number, address, staff, business history, or licenses were supplied. All missing facts are visibly identified. Keep `sampleMode: true` (noindex/disallow) until content is approved; then set it to false and rebuild.
+Most site content is edited in **Admin → Site content** and saved in the database (`site_settings` table, key `site_content`); `src/lib/site-content.ts` holds the defaults and the field list. That covers the logo, favicon, home-screen and social share images, the announcement bar, the home hero and “Meet A2” sections, the other home headings, the About page (including an optional hero image), page headings, footer texts, social links, the WhatsApp message texts, and search-engine indexing (off by default: pages are `noindex` until it is switched on).
 
-The later brand brief is incorporated: configurable Category One–Four placeholders, Order on WhatsApp CTAs, a global floating WhatsApp control, optional email and subject, hidden empty specifications, neutral team placeholders, and no empty/fake social links. Brand copy is in `src/data/content.ts`; structural/UI labels remain with their components. Product specifications use `{label, value}[]`; optional product fields may be omitted.
+Business phone, email, address, hours, map and WhatsApp number are edited in **Admin → Contacts**. The WhatsApp number is resolved at request time in this order: the number saved in Admin, then `WHATSAPP_NUMBER`, then `NEXT_PUBLIC_WHATSAPP_NUMBER`. No rebuild is needed after changing it.
 
-Replace the typed entries in `src/data/products.ts`, `categories.ts`, `team.ts`, and `gallery.ts`. Product prices and SKU are optional; currency formatting is centralized. Do not add unverified health claims, ratings, dosage information, or certifications. Product schema is intentionally omitted for illustrative products with no verified offers. Website schema contains only the confirmed name and origin.
+Products, categories, team members and gallery items are managed in the admin. `src/data/*.ts` only seeds the development adapter (no `DATABASE_URL`) and acts as a read-only fallback when the database is unreachable. Do not add unverified health claims, ratings, dosage information, or certifications.
 
-Replace generated imagery in `assets/` with approved real photographs. Update the image processing script for the new image crops and run `npm run images`. It writes responsive WebP variants in `public/images`; the Next Image custom loader serves local sizes without requiring an image CDN or runtime server. See `assets/PROVENANCE.md` for concept image prompts and provenance.
+### Uploaded images and videos
+
+Admin uploads are written to `UPLOAD_DIR` (default `<app root>/uploads`) and served from `/uploads/...`. Photos are converted to WebP in the admin's browser along with the responsive sizes the image loader requests; logos and icons are stored as uploaded. Files are checked by their content, SVGs with scripts are rejected, and limits are 15 MB per image and 50 MB per video. **Back up the `uploads` folder together with the database**; deployments never touch it. Gallery items uploaded by older versions of the admin were stored inside the database and are still served from `/api/gallery-media/<id>/`.
+
+Bundled imagery lives in `assets/`; run `npm run images` after replacing it to regenerate the WebP variants in `public/images`. See `assets/PROVENANCE.md` for concept image provenance.
 
 ## Order architecture
 
@@ -46,7 +50,7 @@ Map, social links, legal text, and team profiles remain explicit content placeho
 
 `next build` now produces a normal Next server because the admin APIs and MySQL repository require server execution. Run `npm run dev` for local work or `npm run build && npm start` for production mode. The existing Sites static preview remains an earlier catalog snapshot; deploy the upgraded app to a Node-capable host when a MySQL service is available.
 
-The `/admin` workspace uses the environment-seeded `ADMIN_EMAIL` and `ADMIN_PASSWORD` account, signed HTTP-only sessions, and server-side authorization. Without `DATABASE_URL`, content and inquiries use a clearly documented in-memory development adapter. With MySQL configured, run `database/schema.sql` and install `mysql2`; customer profiles, inquiries, contacts, and admin-managed content are persisted. Gallery supports external URLs by default and optional MP4/WebM blobs up to 50 MB.
+The `/admin` workspace uses the environment-configured `ADMIN_EMAIL` and `ADMIN_PASSWORD` account, signed HTTP-only sessions, server-side authorization and a sign-in rate limit. Without `DATABASE_URL`, content and inquiries use an in-memory development adapter. With MySQL configured, run `database/schema.sql`; customer profiles, inquiries, contact messages, site content and all admin-managed content are stored there, and save errors are reported to the admin instead of being dropped.
 
 Use `npm run build` for the complete build. Its postbuild hook adds dot-separated aliases for Next.js RSC segment payloads affected by [the upstream Windows static-export path issue](https://github.com/vercel/next.js/issues/92339). It leaves already-correct exports unchanged and prevents prefetch 404 errors on static hosting. It does not change framework internals.
 

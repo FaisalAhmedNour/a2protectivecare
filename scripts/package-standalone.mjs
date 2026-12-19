@@ -114,10 +114,10 @@ async function main() {
   const standaloneServerJs = path.join(STANDALONE_DIR, 'server.js');
   if (fsSync.existsSync(standaloneServerJs)) {
     let content = await fs.readFile(standaloneServerJs, 'utf8');
-    // Escape backslashes for root dir regex
-    const escapedRoot = ROOT_DIR.replace(/[.*+?^${}()|[\]\\]/g, '\\\\');
-    const regex = new RegExp(escapedRoot, 'g');
-    content = content.replace(regex, '.');
+    // Match the root both as written and as it appears inside JSON strings (doubled backslashes on Windows).
+    for (const form of new Set([ROOT_DIR, JSON.stringify(ROOT_DIR).slice(1, -1)])) {
+      content = content.replace(new RegExp(form.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), '.');
+    }
     await fs.writeFile(standaloneServerJs, content, 'utf8');
   }
 

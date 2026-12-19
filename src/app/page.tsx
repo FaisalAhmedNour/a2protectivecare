@@ -1,103 +1,103 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowUpRight, ArrowRight, Layers, MessageCircle, ShoppingBag, Check } from 'lucide-react';
 import { Media } from '@/components/ui/media';
 import { WhatsAppAction } from '@/components/whatsapp-action';
 import { CategoryCard, ProductCard } from '@/components/catalog-cards';
-import { SectionHeading, Story, Steps, TeamGrid } from '@/components/sections';
+import { MultiLine, SectionHeading, Story, Steps, TeamGrid } from '@/components/sections';
 import { ContactCTA } from '@/components/layout/footer';
 import { pageMetadata } from '@/lib/seo';
-import { content } from '@/data/content';
-import { site } from '@/data/site';
-import { getPublicCategories, getPublicProducts, getPublicTeam } from '@/server/repository';
+import { getPublicCategories, getPublicProducts, getPublicTeam, getSiteContent } from '@/server/repository';
 export const dynamic = 'force-dynamic';
-export const metadata = pageMetadata(
-  'Care, thoughtfully connected',
-  'Explore the A2 Protective Agro Care sample medicine catalog. Browse collections and prepare your WhatsApp inquiry.',
-  '/',
-);
+export async function generateMetadata(): Promise<Metadata> {
+  const { seo, branding } = await getSiteContent();
+  const meta = pageMetadata(seo.homeTitle || seo.title, seo.description, '/', {
+    siteName: seo.title,
+    image: branding.shareImage || undefined,
+  });
+  return seo.homeTitle ? meta : { ...meta, title: { absolute: seo.title } };
+}
+const TRUST_ICONS = [Layers, ShoppingBag, MessageCircle, Check];
+const GALLERY_ARROWS = [ArrowUpRight, ArrowRight];
 export default async function Home() {
-  const [categoryData, productData, teamData] = await Promise.all([
+  const [categoryData, productData, teamData, content] = await Promise.all([
     getPublicCategories(),
     getPublicProducts(),
     getPublicTeam(),
+    getSiteContent(),
   ]);
+  const { hero, home } = content;
   return (
     <>
       <section className="hero container">
         <div className="hero-copy">
-          <span className="eyebrow">
-            <span className="label-line" /> {site.name.toUpperCase()}
-          </span>
+          {hero.eyebrow && (
+            <span className="eyebrow">
+              <span className="label-line" /> {hero.eyebrow}
+            </span>
+          )}
           <h1>
-            {content.hero.headline}
-            <br />
-            <span>{content.hero.accent}</span>
+            {hero.headline}
+            {hero.accent && (
+              <>
+                <br />
+                <span>{hero.accent}</span>
+              </>
+            )}
           </h1>
-          <p>{content.hero.description}</p>
+          {hero.description && <p>{hero.description}</p>}
           <div className="button-row">
-            <Link className="button button-primary" href="/products/">
-              Explore Products <ArrowUpRight size={19} />
+            <Link className="button button-primary" href={hero.primaryHref}>
+              {hero.primaryLabel} <ArrowUpRight size={19} />
             </Link>
             <WhatsAppAction className="hero-secondary" />
           </div>
-          <div className="hero-footnote">
-            <span className="tiny-cross">+</span>
-            <span>{content.hero.footnote}</span>
-          </div>
+          {hero.footnote && (
+            <div className="hero-footnote">
+              <span className="tiny-cross">+</span>
+              <span>{hero.footnote}</span>
+            </div>
+          )}
         </div>
         <div className="hero-visual">
-          <Media
-            src="/images/hero.webp"
-            alt="Concept arrangement of unbranded medicine packaging on a green stone plinth"
-            priority
-          />
-          <span className="hero-image-label">
-            THE A2 COLLECTION <ArrowUpRight size={18} />
-          </span>
-          <div className="hero-image-card">
-            <span className="card-icon">
-              <ShoppingBag size={24} strokeWidth={1.5} />
+          <Media src={hero.image} alt={hero.imageAlt} preload />
+          {hero.imageLabel && (
+            <span className="hero-image-label">
+              {hero.imageLabel} <ArrowUpRight size={18} />
             </span>
-            <div>
-              <strong>{content.hero.visualTitle}</strong>
-              <span>{content.hero.visualDescription}</span>
+          )}
+          {(hero.cardTitle || hero.cardText) && (
+            <div className="hero-image-card">
+              <span className="card-icon">
+                <ShoppingBag size={24} strokeWidth={1.5} />
+              </span>
+              <div>
+                {hero.cardTitle && <strong>{hero.cardTitle}</strong>}
+                {hero.cardText && <span>{hero.cardText}</span>}
+              </div>
             </div>
-          </div>
-          <span className="hero-concept">Concept imagery · sample catalog</span>
+          )}
+          {hero.caption && <span className="hero-concept">{hero.caption}</span>}
         </div>
       </section>
       <section className="trust-strip container" aria-label="Catalog features">
-        {[
-          { icon: Layers, title: 'Thoughtfully organized', detail: 'Browse by collection' },
-          {
-            icon: ShoppingBag,
-            title: 'Your personal order list',
-            detail: 'Keep your list in one place',
-          },
-          {
-            icon: MessageCircle,
-            title: 'Direct conversations',
-            detail: 'Inquire through WhatsApp',
-          },
-          {
-            icon: Check,
-            title: 'Clarity before ordering',
-            detail: 'Confirm details before purchase',
-          },
-        ].map((v) => (
-          <div key={v.title}>
-            <v.icon strokeWidth={1.4} size={25} />
-            <span>
-              <strong>{v.title}</strong>
-              <small>{v.detail}</small>
-            </span>
-          </div>
-        ))}
+        {home.trust.map((v, i) => {
+          const Icon = TRUST_ICONS[i] ?? Check;
+          return (
+            <div key={i}>
+              <Icon strokeWidth={1.4} size={25} />
+              <span>
+                <strong>{v.title}</strong>
+                <small>{v.detail}</small>
+              </span>
+            </div>
+          );
+        })}
       </section>
       <section className="container section">
         <SectionHeading
-          eyebrow="FIND YOUR EVERYDAY ESSENTIALS"
-          title="A collection for every kind of care."
+          eyebrow={home.categoriesEyebrow}
+          title={home.categoriesTitle}
           href="/categories/"
           label="All categories"
         />
@@ -110,15 +110,12 @@ export default async function Home() {
       <section className="featured-section">
         <div className="container section">
           <SectionHeading
-            eyebrow="TAKE A CLOSER LOOK"
-            title="Explore the sample selection."
+            eyebrow={home.featuredEyebrow}
+            title={home.featuredTitle}
             href="/products/"
             label="All products"
           />
-          <p className="section-note">
-            Illustrative listings only. Verified medicines, prices, and product information are
-            coming soon.
-          </p>
+          {home.featuredNote && <p className="section-note">{home.featuredNote}</p>}
           <div className="product-grid">
             {productData
               .filter((p) => p.featured)
@@ -130,14 +127,13 @@ export default async function Home() {
       </section>
       <section className="catalog-banner container">
         <div>
-          <span className="eyebrow">EXPLORE AT YOUR OWN PACE</span>
+          {home.bannerEyebrow && <span className="eyebrow">{home.bannerEyebrow}</span>}
           <h2>
-            A little more browsing.
-            <br />A little less guesswork.
+            <MultiLine text={home.bannerTitle} />
           </h2>
         </div>
         <Link href="/products/" className="button button-light">
-          Discover the catalog <ArrowUpRight size={20} />
+          {home.bannerButton} <ArrowUpRight size={20} />
         </Link>
         <span className="banner-cross" aria-hidden="true">
           +
@@ -147,38 +143,37 @@ export default async function Home() {
       <Steps />
       <section className="container section">
         <SectionHeading
-          eyebrow="THE PEOPLE BEHIND A2"
-          title="Let’s put a face to care."
+          eyebrow={home.teamEyebrow}
+          title={home.teamTitle}
           href="/team/"
           label="Meet the team"
         />
-        <p className="section-note">
-          Meet the people behind the brand soon. Team profiles are awaiting confirmation.
-        </p>
+        {home.teamNote && <p className="section-note">{home.teamNote}</p>}
         <TeamGrid members={teamData} />
       </section>
       <section className="gallery-preview container section">
         <SectionHeading
-          eyebrow="A CLOSER LOOK"
-          title="The world of A2."
+          eyebrow={home.galleryEyebrow}
+          title={home.galleryTitle}
           href="/gallery/"
           label="Explore gallery"
         />
         <div className="gallery-preview-grid">
-          <Link href="/gallery/">
-            <Media src="/images/story.webp" alt="Generated pharmacy interior concept" />
-            <span>
-              A vision of our space <ArrowUpRight size={18} />
-            </span>
-          </Link>
-          <Link href="/gallery/">
-            <Media src="/images/hero.webp" alt="Generated medicine packaging concept" />
-            <span>
-              The collection, in focus <ArrowRight size={18} />
-            </span>
-          </Link>
+          {home.galleryImages.map((item, i) => {
+            const Arrow = GALLERY_ARROWS[i] ?? ArrowUpRight;
+            return (
+              <Link href="/gallery/" key={i}>
+                <Media src={item.image} alt={item.alt} />
+                {item.label && (
+                  <span>
+                    {item.label} <Arrow size={18} />
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
-        <p className="small muted">Concept imagery, not actual A2 premises or products.</p>
+        {home.galleryNote && <p className="small muted">{home.galleryNote}</p>}
       </section>
       <ContactCTA />
     </>

@@ -1,7 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { gallery as seedGallery } from '@/data/gallery';
 import type { GalleryItem } from '@/types/catalog';
 import { Media } from './ui/media';
 import { Dialog } from './ui/dialog';
@@ -13,7 +12,7 @@ function GalleryMedia({ item, className = '' }: { item: GalleryItem; className?:
         className={`gallery-video ${className}`}
         controls
         preload="metadata"
-        src={item.mediaUrl || item.mediaBlob || ''}
+        src={item.mediaUrl || ''}
         aria-label={item.title}
       />
     );
@@ -21,13 +20,13 @@ function GalleryMedia({ item, className = '' }: { item: GalleryItem; className?:
   return (
     <Media
       className={className}
-      src={item.mediaUrl || item.image || item.mediaBlob || '/images/hero.webp'}
+      src={item.mediaUrl || item.image || '/images/hero.webp'}
       alt={item.description || item.title}
     />
   );
 }
 
-export function GalleryViewer({ gallery = seedGallery }: { gallery?: GalleryItem[] }) {
+export function GalleryViewer({ gallery }: { gallery: GalleryItem[] }) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [active, setActive] = useState<number | null>(null);
 

@@ -1,25 +1,24 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { requireAdmin } from '@/server/auth';
-import { deleteResource, getSnapshot, saveResource } from '@/server/repository';
+import { adminErrorResponse, requireAdmin } from '@/server/auth';
+import { deleteResource, getAdminSnapshot, saveResource, type AdminResource } from '@/server/repository';
 
 const resources = ['products', 'categories', 'team', 'gallery', 'customers', 'contacts', 'inquiries', 'contactInfo'] as const;
-type Resource = (typeof resources)[number];
-function isResource(value: string): value is Resource {
-  return resources.includes(value as Resource);
+function isResource(value: string): value is AdminResource {
+  return (resources as readonly string[]).includes(value);
 }
 
 function triggerRevalidation() {
   try {
     revalidatePath('/', 'layout');
-    revalidatePath('/products');
-    revalidatePath('/categories');
-    revalidatePath('/gallery');
-    revalidatePath('/about');
-    revalidatePath('/contact');
   } catch (e) {
     console.warn('Revalidation warning:', e);
   }
+}
+
+function fail(error: unknown, fallback: string) {
+  const { body, status } = adminErrorResponse(error, fallback);
+  return NextResponse.json(body, { status });
 }
 
 export async function GET(_request: Request, context: { params: Promise<{ resource: string }> }) {
@@ -27,13 +26,11 @@ export async function GET(_request: Request, context: { params: Promise<{ resour
     await requireAdmin();
     const { resource } = await context.params;
     if (!isResource(resource)) return NextResponse.json({ error: 'Unknown resource.' }, { status: 404 });
-    const snapshot = await getSnapshot();
-    if (resource === 'contactInfo') {
-      return NextResponse.json({ item: snapshot.contactInfo });
-    }
+    const snapshot = await getAdminSnapshot();
+    if (resource === 'contactInfo') return NextResponse.json({ item: snapshot.contactInfo });
     return NextResponse.json({ items: snapshot[resource] });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Unauthorized' }, { status: 401 });
+    return fail(error, 'Could not load records.');
   }
 }
 
@@ -46,7 +43,7 @@ export async function POST(request: Request, context: { params: Promise<{ resour
     triggerRevalidation();
     return NextResponse.json({ item }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not save resource.' }, { status: 400 });
+    return fail(error, 'Could not save resource.');
   }
 }
 
@@ -60,7 +57,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ resou
     triggerRevalidation();
     return NextResponse.json({ item });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not update resource.' }, { status: 400 });
+    return fail(error, 'Could not update resource.');
   }
 }
 
@@ -75,7 +72,6 @@ export async function DELETE(request: Request, context: { params: Promise<{ reso
     triggerRevalidation();
     return NextResponse.json({ ok: true });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Could not delete resource.' }, { status: 400 });
+    return fail(error, 'Could not delete resource.');
   }
 }
-

@@ -33,6 +33,9 @@ function loadEnvFile(file) {
 
 loadEnvFile(path.join(ROOT, ".env"));
 
+// Admin uploads live in <app root>/uploads, which deploy.sh never overwrites.
+if (!process.env.UPLOAD_DIR) process.env.UPLOAD_DIR = path.join(ROOT, "uploads");
+
 process.env.NODE_ENV = "production";
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 // libuv thread pool: 2 keeps us far below the 100-process/thread limit.
@@ -80,6 +83,12 @@ const restartWatcher = setInterval(() => {
 }, Number(process.env.RESTART_POLL_MS) || 15000);
 restartWatcher.unref();
 
-// Next.js standalone entry point
-require(path.join(ROOT, "server.js"));
+// Next.js standalone entry point. It lives in next-app/ with its own node_modules because
+// CloudLinux reserves <app root>/node_modules for its virtual-environment symlink.
+// (<app root>/server.js is only a second startup file that runs this one.)
+const entry = path.join(ROOT, "next-app", "server.js");
+if (!fs.existsSync(entry)) {
+  throw new Error(`${entry} is missing. Upload the whole bundle (app.js, server.js, next-app/) to the app root.`);
+}
+require(entry);
 

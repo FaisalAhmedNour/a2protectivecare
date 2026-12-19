@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { DEVICE_SIZES, IMAGE_SIZES } from './src/lib/image-widths';
 const nextConfig: NextConfig = {
   output: 'standalone',
   trailingSlash: true,
@@ -8,8 +9,8 @@ const nextConfig: NextConfig = {
   images: {
     loader: 'custom',
     loaderFile: './src/lib/image-loader.ts',
-    deviceSizes: [320, 480, 768, 1024, 1440, 1920],
-    imageSizes: [96, 160, 240],
+    deviceSizes: DEVICE_SIZES,
+    imageSizes: IMAGE_SIZES,
   },
 };
 export default nextConfig;

@@ -1,44 +1,69 @@
 'use client';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { Menu, ShoppingBag, ArrowUpRight } from 'lucide-react';
 import { navigation } from '@/data/site';
-import { content } from '@/data/content';
+import type { SiteContent } from '@/lib/site-content';
 import { useOrder } from '../order-provider';
 import { WhatsAppAction } from '../whatsapp-action';
 import { Dialog } from '../ui/dialog';
-export function Logo() {
+export function Logo({
+  branding,
+  preload = false,
+}: {
+  branding: SiteContent['branding'];
+  preload?: boolean;
+}) {
+  const hasText = Boolean(branding.brandLine1 || branding.brandLine2);
   return (
-    <Link href="/" className="brand" aria-label="A2 Protective Agro Care home">
-      <span className="brand-mark">
-        a<span>2</span>
-        <i />
-      </span>
-      <span className="brand-name">
-        PROTECTIVE
-        <br />
-        AGRO CARE
-      </span>
+    <Link href="/" className="brand" aria-label={`${branding.logoAlt || 'A2 Protective Agro Care'} home`}>
+      <Image
+        className="brand-mark"
+        src={branding.logo}
+        alt=""
+        width={315}
+        height={235}
+        unoptimized
+        preload={preload}
+      />
+      {hasText && (
+        <span className="brand-name">
+          {branding.brandLine1}
+          {branding.brandLine1 && branding.brandLine2 && <br />}
+          {branding.brandLine2}
+        </span>
+      )}
     </Link>
   );
 }
-export function Header() {
+export function Header({
+  branding,
+  announcement,
+}: {
+  branding: SiteContent['branding'];
+  announcement: SiteContent['announcement'];
+}) {
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   const { lines, show } = useOrder();
   const count = lines.reduce((n, l) => n + l.quantity, 0);
   return (
     <>
-      <div className="announcement">
-        <span>{content.announcement}</span>
-        <Link href="/products/">
-          Explore the sample catalog <ArrowUpRight size={13} />
-        </Link>
-      </div>
+      {announcement.enabled && (announcement.text || announcement.linkLabel) && (
+        <div className="announcement">
+          <span>{announcement.text}</span>
+          {announcement.linkLabel && announcement.linkHref && (
+            <Link href={announcement.linkHref}>
+              {announcement.linkLabel} <ArrowUpRight size={13} />
+            </Link>
+          )}
+        </div>
+      )}
       <header className="header">
         <div className="container header-inner">
-          <Logo />
+          <Logo branding={branding} preload />
           <nav className="desktop-nav" aria-label="Main navigation">
             {navigation.map((n) => (
               <Link

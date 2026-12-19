@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowUpRight, ClipboardList, MessageCircle, ShoppingBag, UserRound } from 'lucide-react';
 import type { TeamMember } from '@/types/catalog';
 import { team } from '@/data/team';
-import { content } from '@/data/content';
+import { getSiteContent } from '@/server/repository';
 import { Media } from './ui/media';
 export function SectionHeading({
   eyebrow,
@@ -18,8 +18,10 @@ export function SectionHeading({
   return (
     <div className="section-heading">
       <div>
-        <span className="eyebrow">{eyebrow}</span>
-        <h2>{title}</h2>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h2>
+          <MultiLine text={title} />
+        </h2>
       </div>
       {href && (
         <Link className="text-link" href={href}>
@@ -30,63 +32,63 @@ export function SectionHeading({
     </div>
   );
 }
-export function Story() {
+/** Renders line breaks typed in the admin as <br />. */
+export function MultiLine({ text }: { text: string }) {
+  const lines = text.split('\n');
+  return (
+    <>
+      {lines.map((line, i) => (
+        <span key={i}>
+          {i > 0 && <br />}
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+export async function Story() {
+  const { story } = await getSiteContent();
   return (
     <section className="story container section">
       <div className="story-image">
-        <Media
-          src="/images/story.webp"
-          alt="Generated concept of a calm pharmacy space, not an actual A2 location"
-        />
-        <span className="image-caption">A vision of care · concept image</span>
+        <Media src={story.image} alt={story.imageAlt} />
+        {story.caption && <span className="image-caption">{story.caption}</span>}
       </div>
       <div className="story-copy">
-        <span className="eyebrow">{content.story.eyebrow}</span>
-        <h2>{content.story.title}</h2>
-        <p>{content.story.introduction}</p>
-        <p className="muted">{content.story.description}</p>
-        <Link className="text-link" href="/about/">
-          Discover A2 <ArrowUpRight size={18} />
-        </Link>
+        {story.eyebrow && <span className="eyebrow">{story.eyebrow}</span>}
+        <h2>{story.title}</h2>
+        {story.introduction && <p>{story.introduction}</p>}
+        {story.description && <p className="muted">{story.description}</p>}
+        {story.linkLabel && (
+          <Link className="text-link" href="/about/">
+            {story.linkLabel} <ArrowUpRight size={18} />
+          </Link>
+        )}
       </div>
     </section>
   );
 }
-export function Steps() {
+const STEP_ICONS = [ClipboardList, ShoppingBag, MessageCircle];
+export async function Steps() {
+  const { home } = await getSiteContent();
   return (
     <section className="steps-section">
       <div className="container section">
-        <SectionHeading
-          eyebrow="WHY CHOOSE THE A2 EXPERIENCE"
-          title="From browsing to a conversation."
-        />
+        <SectionHeading eyebrow={home.stepsEyebrow} title={home.stepsTitle} />
         <div className="steps-grid">
-          {[
-            {
-              icon: ClipboardList,
-              title: 'Explore the catalog',
-              text: 'Find a collection and take a closer look at the products.',
-            },
-            {
-              icon: ShoppingBag,
-              title: 'Build your inquiry',
-              text: 'Add items and quantities to your personal order list.',
-            },
-            {
-              icon: MessageCircle,
-              title: 'Connect on WhatsApp',
-              text: 'Share your list to ask about pricing and availability.',
-            },
-          ].map((s, i) => (
-            <div key={s.title} className="step">
-              <div className="step-top">
-                <s.icon size={27} strokeWidth={1.4} />
-                <span>0{i + 1}</span>
+          {home.steps.map((s, i) => {
+            const Icon = STEP_ICONS[i] ?? ClipboardList;
+            return (
+              <div key={i} className="step">
+                <div className="step-top">
+                  <Icon size={27} strokeWidth={1.4} />
+                  <span>0{i + 1}</span>
+                </div>
+                <h3>{s.title}</h3>
+                <p>{s.text}</p>
               </div>
-              <h3>{s.title}</h3>
-              <p>{s.text}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

@@ -17,7 +17,7 @@ export function ProductGallery({ product }: { product: Product }) {
           key={activeIndex}
           src={images[activeIndex]}
           alt={`${product.name} — image ${activeIndex + 1}`}
-          priority
+          preload
         />
       </div>
       {images.length > 1 && (
@@ -34,9 +34,6 @@ export function ProductGallery({ product }: { product: Product }) {
           ))}
         </div>
       )}
-      <p className="small muted" style={{ marginTop: 14 }}>
-        Concept imagery. Actual product appearance may differ.
-      </p>
     </div>
   );
 }
@@ -77,8 +74,8 @@ export function ProductPurchase({ product }: { product: Product }) {
         )}
       </div>
       <p className="inquiry-note muted">
-        No payment is taken here. Confirm product details and any prescription requirements before
-        placing an order.
+        No payment is taken here. Price, availability and delivery are confirmed on WhatsApp before
+        you order.
       </p>
     </>
   );

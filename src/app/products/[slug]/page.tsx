@@ -5,14 +5,14 @@ import { ProductCard } from '@/components/catalog-cards';
 import { Breadcrumb } from '@/components/page-heading';
 import { SectionHeading } from '@/components/sections';
 import { formatPrice } from '@/lib/utils';
-import { pageMetadata } from '@/lib/seo';
 import { getPublicCategories, getPublicProducts } from '@/server/repository';
+import { sitePageMetadata } from '@/server/seo';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const p = (await getPublicProducts()).find((item) => item.slug === slug);
-  return p ? pageMetadata(p.name, p.shortDescription, `/products/${p.slug}/`) : {};
+  return p ? sitePageMetadata(p.name, p.shortDescription, `/products/${p.slug}/`) : {};
 }
 export default async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -56,8 +56,8 @@ export default async function ProductDetail({ params }: { params: Promise<{ slug
           <ProductPurchase product={p} />
           {p.sample && (
             <div className="product-disclosure">
-              <strong>Sample listing.</strong> This is a catalog demonstration, not medical advice
-              or a medicine recommendation.
+              <strong>Sample listing.</strong> This is a catalog demonstration, not a verified
+              product or a usage recommendation.
             </div>
           )}
         </div>

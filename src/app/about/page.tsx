@@ -3,58 +3,51 @@ import { PageHeading } from '@/components/page-heading';
 import { Media } from '@/components/ui/media';
 import { Steps } from '@/components/sections';
 import { ContactCTA } from '@/components/layout/footer';
-import { pageMetadata } from '@/lib/seo';
-import { content } from '@/data/content';
-export const metadata = pageMetadata(
-  'About A2',
-  'Get to know A2 Protective Agro Care and explore a simpler way to connect about medicines.',
-  '/about/',
-);
-export default function About() {
+import { getSiteContent } from '@/server/repository';
+import { sitePageMetadata } from '@/server/seo';
+export const generateMetadata = () =>
+  sitePageMetadata(
+    'About A2',
+    'Get to know A2 Protective Agro Care and a simpler way to ask about crop care products.',
+    '/about/',
+  );
+// Text still starting with a [PLACEHOLDER] marker is shown in the muted placeholder style.
+const placeholderClass = (text: string) => (text.startsWith('[') ? 'placeholder-note' : undefined);
+export default async function About() {
+  const { about } = await getSiteContent();
   return (
     <>
       <PageHeading
-        title={content.about.title}
-        eyebrow="About A2"
-        description={content.about.introduction}
+        title={about.title}
+        eyebrow={about.eyebrow}
+        breadcrumb="About A2"
+        description={about.introduction}
+        image={about.heroImage || undefined}
+        imageAlt={about.heroImageAlt}
       />
       <section className="container content-split page-content">
-        <Media
-          src="/images/story.webp"
-          alt="Generated concept of pharmacy shelving, not an actual A2 location"
-          priority
-        />
+        <Media src={about.storyImage} alt={about.storyImageAlt} preload={!about.heroImage} />
         <div>
-          <span className="eyebrow">OUR STORY</span>
-          <h2>{content.about.storyTitle}</h2>
-          <p className="placeholder-note">{content.about.story}</p>
+          {about.storyEyebrow && <span className="eyebrow">{about.storyEyebrow}</span>}
+          <h2>{about.storyTitle}</h2>
+          <p className={placeholderClass(about.story)}>{about.story}</p>
         </div>
       </section>
       <section className="container page-content">
         <div className="values-grid">
           {[
-            {
-              icon: Focus,
-              title: 'Our mission',
-              text: content.about.mission,
-            },
-            {
-              icon: Leaf,
-              title: 'Our vision',
-              text: content.about.vision,
-            },
-            {
-              icon: HeartHandshake,
-              title: 'Our values',
-              text: content.about.values,
-            },
-          ].map((v) => (
-            <article className="value-card" key={v.title}>
-              <v.icon size={28} strokeWidth={1.4} />
-              <h3>{v.title}</h3>
-              <p>{v.text}</p>
-            </article>
-          ))}
+            { icon: Focus, title: 'Our mission', text: about.mission },
+            { icon: Leaf, title: 'Our vision', text: about.vision },
+            { icon: HeartHandshake, title: 'Our values', text: about.values },
+          ]
+            .filter((v) => v.text)
+            .map((v) => (
+              <article className="value-card" key={v.title}>
+                <v.icon size={28} strokeWidth={1.4} />
+                <h3>{v.title}</h3>
+                <p>{v.text}</p>
+              </article>
+            ))}
         </div>
       </section>
       <Steps />

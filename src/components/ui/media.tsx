@@ -5,19 +5,21 @@ import { ImageOff } from 'lucide-react';
 export function Media({
   src,
   alt,
-  priority = false,
+  preload = false,
   sizes = '(max-width: 640px) 100vw, 50vw',
   className = '',
 }: {
   src: string;
   alt: string;
-  priority?: boolean;
+  /** Preload in <head>; use only for the largest above-the-fold image of a page. */
+  preload?: boolean;
   sizes?: string;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const isValid = Boolean(src && typeof src === 'string' && src.trim().length > 0);
-  const isUnoptimized = Boolean(isValid && (src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('http://') || src.startsWith('https://')));
+  // Only /images and /uploads WebP files have resized variants; everything else is served as-is.
+  const isUnoptimized = Boolean(isValid && !/^\/(images|uploads)\/.+\.webp$/.test(src));
 
   return (
     <div className={`media ${className}`}>
@@ -32,7 +34,7 @@ export function Media({
           alt={alt}
           fill
           sizes={sizes}
-          priority={priority}
+          preload={preload}
           unoptimized={isUnoptimized}
           onError={() => setFailed(true)}
         />

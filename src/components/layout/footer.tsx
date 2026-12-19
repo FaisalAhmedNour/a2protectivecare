@@ -1,19 +1,18 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { site } from '@/data/site';
-import { content } from '@/data/content';
-import { categories } from '@/data/categories';
-import { getPublicCategories, getPublicContactInfo } from '@/server/repository';
+import { getPublicCategories, getPublicContactInfo, getSiteContent } from '@/server/repository';
 import { Logo } from './header';
 import { WhatsAppAction } from '../whatsapp-action';
 
-export function ContactCTA() {
+export async function ContactCTA() {
+  const { home } = await getSiteContent();
   return (
     <section className="contact-cta container">
       <div>
-        <span className="eyebrow">LET’S TALK</span>
-        <h2>{content.contactCTA.title}</h2>
-        <p>{content.contactCTA.description}</p>
+        {home.ctaEyebrow && <span className="eyebrow">{home.ctaEyebrow}</span>}
+        <h2>{home.ctaTitle}</h2>
+        {home.ctaDescription && <p>{home.ctaDescription}</p>}
       </div>
       <div className="button-row">
         <WhatsAppAction />
@@ -26,22 +25,20 @@ export function ContactCTA() {
 }
 
 export async function Footer() {
-  const [dynamicCategories, dynamicContact] = await Promise.all([
+  const [categories, contact, content] = await Promise.all([
     getPublicCategories(),
     getPublicContactInfo(),
+    getSiteContent(),
   ]);
-  const categoryList = dynamicCategories.length > 0 ? dynamicCategories : categories;
-  const email = dynamicContact?.email || site.email;
-  const phone = dynamicContact?.phone || site.phone;
-  const address = dynamicContact?.address || site.address;
+  const details = [contact.email, contact.phone, contact.address || site.address].filter(Boolean);
 
   return (
     <footer className="footer">
       <div className="container footer-grid">
         <div className="footer-brand">
-          <Logo />
-          <p>{site.footerDescription}</p>
-          <span className="small footer-note">Sample catalog · product details pending</span>
+          <Logo branding={content.branding} />
+          {content.footer.description && <p>{content.footer.description}</p>}
+          {content.footer.note && <span className="small footer-note">{content.footer.note}</span>}
         </div>
         <div>
           <h2>Explore</h2>
@@ -53,7 +50,7 @@ export async function Footer() {
         </div>
         <div>
           <h2>Collections</h2>
-          {categoryList.map((c) => (
+          {categories.map((c) => (
             <Link key={c.id} href={`/categories/${c.slug}/`}>
               {c.name}
             </Link>
@@ -62,18 +59,18 @@ export async function Footer() {
         <div>
           <h2>Get in touch</h2>
           <p>
-            {email}
-            <br />
-            {phone}
-            <br />
-            {address}
-          </p>
-          {site.socials.length > 0 &&
-            site.socials.map((s) => (
-              <a key={s.url} href={s.url}>
-                {s.label}
-              </a>
+            {details.map((line, i) => (
+              <span key={line}>
+                {i > 0 && <br />}
+                {line}
+              </span>
             ))}
+          </p>
+          {content.socials.map((s) => (
+            <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer">
+              {s.label}
+            </a>
+          ))}
           <WhatsAppAction className="footer-chat" />
         </div>
       </div>
@@ -83,7 +80,7 @@ export async function Footer() {
           <Link href="/privacy/">Privacy policy</Link>
           <Link href="/terms/">Terms of use</Link>
         </div>
-        <span>Care, thoughtfully connected. <a href="https://jaasbd.com" target="_blank" rel="noreferrer">Developed by JAAS BD</a></span>
+        <span>{content.footer.tagline} <a href="https://jaasbd.com" target="_blank" rel="noreferrer">Developed by JAAS BD</a></span>
       </div>
     </footer>
   );

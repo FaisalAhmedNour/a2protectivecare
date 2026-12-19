@@ -1,15 +1,30 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { COMPANY_ADDRESS } from '@/data/site';
+import { toInternationalPhone } from '@/lib/phone';
 import type { Category, Product, TeamMember } from '@/types/catalog';
 import type { ContactInfo, Customer } from './models';
 
+/** Invented sample values from earlier versions; treated as "not set" wherever they turn up. */
+export const LEGACY_PLACEHOLDERS = {
+  phone: '+880 1711-000000',
+  address: 'Road 11, Banani, Dhaka-1213, Bangladesh',
+};
+
+/** "+8801712345678" form. Numbers typed without a country code are taken as Bangladeshi (+880). */
 export function normalizePhone(value: string) {
-  const digits = value.replace(/\D/g, '');
-  if (digits.length < 7 || digits.length > 15) throw new Error('Enter a valid phone number.');
+  const digits = toInternationalPhone(value);
+  if (!digits) throw new Error('Enter a valid phone number.');
   return `+${digits}`;
 }
 
+/** ASCII URL slug. Returns '' for names without Latin letters or digits (e.g. Bangla-only names). */
 export function slugify(value: string) {
-  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 160);
+}
+
+/** Slug from the explicit slug or the name; falls back to `<prefix>-<random>` so it is never empty. */
+function slugOrFallback(explicit: string | undefined, name: string, prefix: string) {
+  return slugify(explicit || '') || slugify(name) || `${prefix}-${randomBytes(4).toString('hex')}`;
 }
 
 export function validateProduct(input: Partial<Product>) {
@@ -30,7 +45,7 @@ export function validateProduct(input: Partial<Product>) {
   return {
     ...input,
     name: input.name.trim(),
-    slug: slugify(input.slug || input.name),
+    slug: slugOrFallback(input.slug, input.name, 'product'),
     sku: input.sku?.trim() || undefined,
     categoryId: input.categoryId.trim(),
     shortDescription: input.shortDescription?.trim() || '',
@@ -53,7 +68,7 @@ export function validateCategory(input: Partial<Category>) {
   }
 
   const name = input.name.trim();
-  const slug = slugify(input.slug || name) || slugify(name) || 'category';
+  const slug = slugOrFallback(input.slug, name, 'category');
   const description = input.description?.trim() || '';
   const image = input.image?.trim() || '/images/medicine.webp';
   const featured = input.featured !== false;
@@ -124,11 +139,17 @@ export function validateTeamMember(input: Partial<TeamMember>) {
 }
 
 export function validateContactInfo(input: Partial<ContactInfo>): ContactInfo {
-  const phone = input.phone?.trim() || '+880 1711-000000';
-  const whatsappNumber = input.whatsappNumber?.trim() || phone;
-  const email = input.email?.trim() || 'care@a2protectiveagrocare.com';
-  const address = input.address?.trim() || 'Road 11, Banani, Dhaka-1213, Bangladesh';
-  const hours = input.hours?.trim() || 'Saturday – Thursday: 9:00 AM – 8:00 PM';
+  // No invented contact details: anything not provided stays empty and is hidden on the site.
+  const clean = (value: unknown, placeholder?: string) => {
+    const text = typeof value === 'string' ? value.trim() : '';
+    return text === placeholder ? '' : text;
+  };
+  const phone = clean(input.phone, LEGACY_PLACEHOLDERS.phone);
+  const whatsappNumber = clean(input.whatsappNumber, LEGACY_PLACEHOLDERS.phone) || phone;
+  const email = clean(input.email);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+  const address = clean(input.address, LEGACY_PLACEHOLDERS.address) || COMPANY_ADDRESS;
+  const hours = clean(input.hours);
   const title = input.title?.trim() || 'Let’s talk about what you need.';
   const description =
     input.description?.trim() ||
@@ -137,6 +158,7 @@ export function validateContactInfo(input: Partial<ContactInfo>): ContactInfo {
     input.introduction?.trim() ||
     'Good conversations start with a hello. Connect directly with our team.';
   const mapUrl = input.mapUrl?.trim() || '';
+  if (mapUrl && !/^https:\/\/[^\s/]/i.test(mapUrl)) throw new Error('The map embed address must start with https://.');
 
   return {
     phone,
@@ -164,7 +186,7 @@ export function validateGallery(input: {
   mediaBlob?: string;
   order?: number;
   visible?: boolean;
-}) {
+}, options: { hasStoredBlob?: boolean } = {}) {
   if (!input.title?.trim() || input.title.trim().length > 200) {
     throw new Error('Gallery title is required (max 200 characters).');
   }
@@ -207,8 +229,9 @@ export function validateGallery(input: {
   }
 
   if (sourceType === 'blob') {
-    if (!mediaBlob) throw new Error('Upload a media file.');
-    if (mediaBlob.length > 70_000_000) throw new Error('Uploaded media must be 50 MB or smaller.');
+    // Legacy items keep the file already stored in the database when only the text changes.
+    if (!mediaBlob && !options.hasStoredBlob) throw new Error('Upload a media file.');
+    if (mediaBlob && mediaBlob.length > 70_000_000) throw new Error('Uploaded media must be 50 MB or smaller.');
     if (mediaType === 'video' && !['video/mp4', 'video/webm'].includes(mimeType)) {
       throw new Error('Uploaded videos must be MP4 or WebM.');
     }

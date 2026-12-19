@@ -52,3 +52,7 @@ export interface OrderLine {
   productId: string;
   quantity: number;
 }
+/** The slice of a product the order bag needs; sent to the browser on every page. */
+export type OrderProduct = Pick<Product, 'id' | 'name' | 'slug' | 'sku' | 'price' | 'salePrice' | 'inStock' | 'sample'> & {
+  image?: string;
+};
